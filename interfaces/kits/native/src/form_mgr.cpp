@@ -1917,6 +1917,9 @@ ErrCode FormMgr::RequestPublishFormWithSnapshot(Want &want, bool withFormBinding
     FormEventHiAppEvent::WriteAppFormEndEvent(ret, beginTime, "RequestPublishFormWithSnapshot",
         publishFormData, processorId);
 #endif
+    if (ret == ERR_APPEXECFWK_PARCEL_ERROR) {
+        return ERR_FORM_EXTERNAL_IPC_ERROR;
+    }
     return ret;
 }
 
