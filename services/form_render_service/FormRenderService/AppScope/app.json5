@@ -2,8 +2,8 @@
   "app": {
     "bundleName": "com.ohos.formrenderservice",
     "vendor": "ohos",
-    "versionCode": 5000004,
-    "versionName": "5.0.0.4",
+    "versionCode": 5000005,
+    "versionName": "5.0.0.5",
     "minAPIVersion": 20,
     "targetAPIVersion": 20,
     "icon": "$media:app_icon",
