@@ -40,6 +40,82 @@ enum class ArrayType {
     NOT_ARRAY,
 };
 
+constexpr int32_t MAX_JSON_PARSE_DEPTH = 128;
+
+/**
+ * @brief Update bracket nesting depth and check for negative depth.
+ * @param c Bracket character to process ('{', '[', '}', or ']').
+ * @param currentDepth Current nesting depth (modified in-place).
+ * @return true if depth remains valid; false if currentDepth goes negative.
+ */
+inline bool UpdateBracketDepth(char c, int32_t &currentDepth)
+{
+    if (c == '{' || c == '[') {
+        currentDepth++;
+    } else if (c == '}' || c == ']') {
+        currentDepth--;
+        if (currentDepth < 0) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/**
+ * @brief Check whether JSON bracket nesting depth is within safe limits.
+ * @param jsonStr JSON string to scan.
+ * @return true if brackets balanced, depth within MAX_JSON_PARSE_DEPTH,
+ *         and no unclosed strings; false otherwise.
+ */
+inline bool IsJsonDepthSafe(const std::string &jsonStr)
+{
+    int32_t currentDepth = 0;
+    bool inString = false;
+    bool escapeNext = false;
+    for (char c : jsonStr) {
+        if (escapeNext) {
+            escapeNext = false;
+            continue;
+        }
+        if (c == '\\' && inString) {
+            escapeNext = true;
+            continue;
+        }
+        if (c == '"') {
+            inString = !inString;
+            continue;
+        }
+        if (inString) {
+            continue;
+        }
+        if (!UpdateBracketDepth(c, currentDepth)) {
+            return false;
+        }
+        if (currentDepth > MAX_JSON_PARSE_DEPTH) {
+            return false;
+        }
+    }
+    return (currentDepth == 0) && !inString;
+}
+
+/**
+ * @brief Parse JSON string with depth limit to prevent stack overflow.
+ * @param jsonStr JSON string to parse.
+ * @param allowExceptions Whether to throw exceptions on parse error.
+ * @return Parsed json object if depth within limit; discarded json if depth exceeds MAX_JSON_PARSE_DEPTH.
+ */
+inline nlohmann::json SafeJsonParse(const std::string &jsonStr, bool allowExceptions = false)
+{
+    if (jsonStr.empty()) {
+        return nlohmann::json(nlohmann::json::value_t::discarded);
+    }
+    if (!IsJsonDepthSafe(jsonStr)) {
+        HILOG_ERROR("JSON depth exceeds limit or brackets unbalanced");
+        return nlohmann::json(nlohmann::json::value_t::discarded);
+    }
+    return nlohmann::json::parse(jsonStr, nullptr, allowExceptions);
+}
+
 template<typename T, typename dataType>
 void CheckArrayType(const nlohmann::json &jsonObject, const std::string &key,
     dataType &data, ArrayType arrayType, int32_t &parseResult)
