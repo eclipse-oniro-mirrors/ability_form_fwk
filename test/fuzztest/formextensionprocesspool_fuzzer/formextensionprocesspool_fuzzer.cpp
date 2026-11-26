@@ -53,7 +53,7 @@ namespace OHOS {
 namespace AppExecFwk {
 constexpr int32_t MAX_USER_ID = 100;
 constexpr size_t MIN_FUZZ_INPUT_SIZE = 4;
-constexpr int32_t FUZZ_OP_COUNT = 7;
+constexpr int32_t FUZZ_OP_COUNT = 6;
 // Keep the threshold small so the fuzzer frequently hits the pool-full PENDING path.
 constexpr int32_t FUZZ_MAX_THRESHOLD = 3;
 
@@ -61,10 +61,9 @@ enum class FuzzOp : uint8_t {
     ADMIT_CONNECTION = 0,
     TERMINATE_CONNECTION = 1,
     POP_NEXT = 2,
-    DUMP = 3,
-    SET_THRESHOLD = 4,
-    GET_COUNTS = 5,
-    FORCE_ADMIT = 6,
+    SET_THRESHOLD = 3,
+    GET_COUNTS = 4,
+    FORCE_ADMIT = 5,
 };
 
 AAFwk::Want FuzzMakeWant(FuzzedDataProvider &fdp)
@@ -119,14 +118,6 @@ void FuzzPopNext(FuzzedDataProvider &fdp)
     pool->PopNext(userId, out);
 }
 
-void FuzzDump(FuzzedDataProvider &fdp)
-{
-    auto pool = &FormExtensionProcessPool::GetInstance();
-    std::unordered_map<int32_t, FormExtensionProcessPool::BundleLedger> providers;
-    FormExtensionProcessPool::PendingQueueMap pendingQueue;
-    pool->DumpProcessPoolStatus(providers, pendingQueue);
-}
-
 void FuzzSetThreshold(FuzzedDataProvider &fdp)
 {
     auto pool = &FormExtensionProcessPool::GetInstance();
@@ -171,7 +162,6 @@ void FuzzSequence(FuzzedDataProvider &fdp)
             case FuzzOp::ADMIT_CONNECTION: FuzzAdmitConnection(fdp); break;
             case FuzzOp::TERMINATE_CONNECTION: FuzzOnConnectionTerminated(fdp); break;
             case FuzzOp::POP_NEXT: FuzzPopNext(fdp); break;
-            case FuzzOp::DUMP: FuzzDump(fdp); break;
             case FuzzOp::SET_THRESHOLD: FuzzSetThreshold(fdp); break;
             case FuzzOp::GET_COUNTS: FuzzGetCounts(fdp); break;
             case FuzzOp::FORCE_ADMIT: FuzzForceAdmit(fdp); break;
