@@ -568,6 +568,8 @@ ErrCode FormInfoMgr::ReloadFormInfos(const int32_t userId, std::function<void()>
     SubmitBatchTask(ctx, [ctx]() {
         FormInfoMgr::GetInstance().StartReloadBatches(ctx);
     });
+    // Restore DB data on the caller's queue so card requests never read a half-recovered cache.
+    Start();
     return ERR_OK;
 }
 
@@ -581,8 +583,6 @@ void FormInfoMgr::StartReloadBatches(std::shared_ptr<ReloadContext> ctx)
         });
         return;
     }
-    // ensure DB data is loaded before touching bundleFormInfoMap_.
-    Start();
     std::unordered_map<std::string, std::uint32_t> bundleVersionMap;
     ErrCode result = GetBundleVersionMap(bundleVersionMap, ctx->userId);
     if (result != ERR_OK) {
@@ -636,7 +636,7 @@ void FormInfoMgr::HandleReloadRetry(std::shared_ptr<ReloadContext> ctx, ErrCode 
     // duplicate retry chains when another trigger arrives during backoff.
     int64_t delayMs = RETRY_DELAYS_MS[ctx->retryCount];
     ctx->retryCount++;
-    bool scheduled = FormMgrQueue::GetInstance().ScheduleDelayTask(
+    bool scheduled = FormInfoMgr::GetInstance().reloadQueue_.ScheduleDelayTask(
         Common::TaskKey("ReloadRetry_" + std::to_string(ctx->userId)), delayMs,
         [ctx]() { FormInfoMgr::GetInstance().StartReloadBatches(ctx); },
         Common::TaskQos::QOS_DEADLINE_REQUEST);
