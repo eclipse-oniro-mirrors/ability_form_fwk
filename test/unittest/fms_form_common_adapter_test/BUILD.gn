@@ -86,9 +86,17 @@ ohos_unittest("FmsFormCommonAdapterTest") {
     "hilog:libhilog",
     "ipc:ipc_core",
     "libxml2:libxml2",
+    "resource_management:global_resmgr",
     "safwk:system_ability_fwk",
     "samgr:samgr_proxy",
   ]
+
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+    blocklist = "../../../cfi_blocklist.txt"
+  }
 }
 
 ###############################################################################

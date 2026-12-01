@@ -41,6 +41,9 @@ public:
     static ErrCode LoadFormConfigInfoByBundleNames(const std::vector<std::string> &bundleNames, int32_t userId,
         std::unordered_map<std::string, std::vector<FormInfo>> &formInfosMap);
 
+    static ErrCode LoadStageFormConfigInfo(
+        const BundleInfo &bundleInfo, std::vector<FormInfo> &formInfos, int32_t userId = Constants::INVALID_USER_ID);
+
     static void ResolveEnableTint(FormInfo &formInfo, bool isSystemApp);
 
 private:
@@ -48,9 +51,6 @@ private:
         const std::vector<FormCustomizeData> &customizeDatas);
 
     static ErrCode LoadAbilityFormConfigInfo(const BundleInfo &bundleInfo, std::vector<FormInfo> &formInfos);
-
-    static ErrCode LoadStageFormConfigInfo(
-        const BundleInfo &bundleInfo, std::vector<FormInfo> &formInfos, int32_t userId = Constants::INVALID_USER_ID);
 
     static std::shared_ptr<Global::Resource::ResourceManager> GetResourceManager(const BundleInfo &bundleInfo);
 

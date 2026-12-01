@@ -24,6 +24,16 @@ namespace OHOS {
 namespace AppExecFwk {
 std::shared_ptr<MockFormDataMgr> MockFormDataMgr::obj = nullptr;
 
+FormDataMgr::FormDataMgr()
+{
+    GTEST_LOG_(INFO) << "FormDataMgr ctor mocked";
+}
+
+FormDataMgr::~FormDataMgr()
+{
+    GTEST_LOG_(INFO) << "FormDataMgr dtor mocked";
+}
+
 bool FormDataMgr::GetFormRecord(const int64_t formId, FormRecord &formRecord) const
 {
     GTEST_LOG_(INFO) << "GetFormRecord called";
