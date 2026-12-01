@@ -111,7 +111,7 @@ void EtsLiveFormExtensionImpl::BindMethod(ani_env *env)
             reinterpret_cast<void *>(EtsLiveFormExtensionImpl::SetFontScale) },
         };
     if ((status = env->Class_BindNativeMethods(cls, functions.data(), functions.size())) != ANI_OK
-        &&status != ANI_AlREADY_BINDED) {
+        && status != ANI_ALREADY_BINDED) {
         HILOG_ERROR("[%{public}s]status:%{public}d", __FUNCTION__, status);
         return;
     }
