@@ -31,7 +31,7 @@
 #include "form_info_filter.h"
 #include "data_center/form_record/form_record.h"
 #include "resource_manager.h"
-#include "form_mgr/form_mgr_queue.h"
+#include "queue/form_singleton_queue_base.h"
 
 namespace OHOS {
 namespace AppExecFwk {
@@ -117,6 +117,18 @@ private:
         }
     };
 
+    // Dedicated serial queue for the reload chain: long batch tasks must not
+    // occupy FormMgrQueue and delay interactive card requests.
+    class ReloadQueue final : public Common::FormSingletonQueueBase {
+    public:
+        DISALLOW_COPY_AND_MOVE(ReloadQueue);
+
+        static constexpr int32_t QUEUE_TASK_TIME_OUT = 10;
+
+        ReloadQueue() : Common::FormSingletonQueueBase("FormReloadQueue",
+            std::make_shared<Common::XCollieTimeoutStrategy>(QUEUE_TASK_TIME_OUT, "FMS_ReloadQueueTask")) {}
+    };
+
     // Batched reload context, alive across chained queue tasks via shared_ptr.
     struct ReloadContext {
         int32_t userId = Constants::INVALID_USER_ID;
@@ -132,7 +144,7 @@ private:
         std::atomic<bool> aborted {false};
     };
 
-    // Batch executor: re-submits onto FormMgrQueue (serial chaining).
+    // Batch executor: re-submits onto ReloadQueue (serial chaining).
     // Returns false if submission failed (queue full/shutdown); caller must clean up ctx.
     // Tests replace this member directly via #define private public (no test-only setter).
     using BatchExecutor = std::function<bool(std::function<void()>)>;
@@ -178,8 +190,11 @@ private:
     // interleave between batches (reloadUserIds_ is only inserted in T_fin).
     // Guarded by reloadUserIdsMutex_. Registered in ReloadFormInfos, cleared in T_fin or on T0 failure.
     std::unordered_map<int32_t, std::weak_ptr<ReloadContext>> reloadingCtxs_;
+    ReloadQueue reloadQueue_;
+
     BatchExecutor batchExecutor_ = [](std::function<void()> task) -> bool {
-        return FormMgrQueue::GetInstance().ScheduleTask(0, std::move(task), Common::TaskQos::QOS_DEADLINE_REQUEST);
+        return FormInfoMgr::GetInstance().reloadQueue_.ScheduleTask(0, std::move(task),
+            Common::TaskQos::QOS_DEADLINE_REQUEST);
     };
     mutable std::shared_timed_mutex bundleFormInfoMapMutex_ {};
     std::unordered_map<std::string, std::shared_ptr<BundleFormInfo>> bundleFormInfoMap_ {};

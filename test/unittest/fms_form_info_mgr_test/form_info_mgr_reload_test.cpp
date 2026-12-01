@@ -29,7 +29,6 @@
 #include "mock_form_distributed_mgr.h"
 #undef private
 #include "form_mgr_errors.h"
-#include "form_mgr/form_mgr_queue.h"
 #include "ipc_skeleton.h"
 #include "inner/mock_form_util.h"
 
@@ -86,7 +85,7 @@ void FormInfoMgrTest::SetUp(void)
     mgr.reloadingCtxs_.clear();
     // Cancel any stale FFRT retry tasks from previous tests to prevent
     // them from firing during this test and polluting singleton state.
-    FormMgrQueue::GetInstance().CancelDelayTask(
+    FormInfoMgr::GetInstance().reloadQueue_.CancelDelayTask(
         Common::TaskKey("ReloadRetry_" + std::to_string(USER_ID)));
     // Sync executor: chained batch tasks (T0/Tk/T_fin) run inline, keeping
     // ReloadFormInfos synchronous inside unit tests (existing cases stay green).
