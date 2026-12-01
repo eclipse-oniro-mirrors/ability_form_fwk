@@ -110,7 +110,8 @@ void EtsLiveFormExtensionImpl::BindMethod(ani_env *env)
         ani_native_function { "nativeSetFontScale", SIGNATURE_SET_FONT_SCALE,
             reinterpret_cast<void *>(EtsLiveFormExtensionImpl::SetFontScale) },
         };
-    if ((status = env->Class_BindNativeMethods(cls, functions.data(), functions.size())) != ANI_OK) {
+    if ((status = env->Class_BindNativeMethods(cls, functions.data(), functions.size())) != ANI_OK
+        &&status != ANI_AlREADY_BINDED) {
         HILOG_ERROR("[%{public}s]status:%{public}d", __FUNCTION__, status);
         return;
     }
