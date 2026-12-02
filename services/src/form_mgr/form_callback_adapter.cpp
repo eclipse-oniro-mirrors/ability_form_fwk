@@ -220,6 +220,16 @@ ErrCode FormCallbackAdapter::RequestOverflow(const int64_t formId, const int32_t
 {
     HILOG_INFO("[%{public}s]call", __FUNCTION__);
     ErrCode checkResult = SceneAnimationCheck(formId, callingUid);
+#if defined(IS_EMULATOR)
+    // Emulator build only: when scene animation is not supported by CCM config,
+    // return the dedicated internal code mapped to external error 804 instead
+    // of the generic SYSTEMCAP_ERROR (801). If CCM enables support later, the
+    // check passes and requestOverflow works normally on the emulator.
+    if (checkResult == ERR_APPEXECFWK_SYSTEMCAP_ERROR) {
+        HILOG_ERROR("requestOverflow is not supported on the emulator at this time");
+        return ERR_APPEXECFWK_FORM_EMULATOR_NOT_SUPPORTED;
+    }
+#endif
     if (checkResult != ERR_OK) {
         return checkResult;
     }

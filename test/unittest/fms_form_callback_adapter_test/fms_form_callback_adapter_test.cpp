@@ -1635,6 +1635,52 @@ HWTEST_F(FmsFormCallbackAdapterTest, RequestOverflow_006, TestSize.Level1)
     GTEST_LOG_(INFO) << "RequestOverflow_006 end";
 }
 
+/**
+ * @tc.name: RequestOverflow_007
+ * @tc.desc: Verify RequestOverflow propagates non-SYSTEMCAP SceneAnimationCheck errors unchanged
+ *           (LIVE_OP_UNSUPPORTED must not be rewritten; only SYSTEMCAP_ERROR is remapped to
+ *           ERR_APPEXECFWK_FORM_EMULATOR_NOT_SUPPORTED under the IS_EMULATOR gate)
+ * @tc.type: FUNC
+ */
+HWTEST_F(FmsFormCallbackAdapterTest, RequestOverflow_007, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "RequestOverflow_007 start";
+ 
+    int32_t callingUid = TEST_CALLING_UID;
+    OverflowInfo overflowInfo;
+    bool isOverflow = false;
+ 
+    FormRecord record;
+    record.formId = TEST_FORM_ID;
+    record.bundleName = TEST_BUNDLE_NAME;
+    record.abilityName = TEST_ABILITY_NAME;
+    record.moduleName = TEST_MODULE_NAME;
+    record.formName = TEST_FORM_NAME;
+    record.uid = callingUid;
+    record.providerUserId = TEST_USER_ID;
+    record.formUserUids = { callingUid };
+ 
+    EXPECT_CALL(*MockFormDataMgr::obj, FindMatchedFormId(TEST_FORM_ID))
+        .WillRepeatedly(Return(TEST_FORM_ID));
+    EXPECT_CALL(*MockFormDataMgr::obj, GetFormRecord(TEST_FORM_ID, _))
+        .WillRepeatedly(DoAll(SetArgReferee<1>(record), Return(true)));
+    EXPECT_CALL(*MockFormBundleLockMgr::obj, IsBundleProtect(_, _, _))
+        .WillRepeatedly(Return(true));
+    EXPECT_CALL(*MockIPCSkeleton::obj, GetCallingUid())
+        .WillRepeatedly(Return(TEST_CALLING_UID));
+ 
+    // Enable scene animation support, but bundle is protected: LIVE_OP_UNSUPPORTED expected
+    FormCustConfigMgr::GetInstance().liveFormSupportType = Constants::SCENE_ANIMATION;
+ 
+    auto result = FormCallbackAdapter::GetInstance().RequestOverflow(
+        TEST_FORM_ID, callingUid, overflowInfo, isOverflow);
+    EXPECT_EQ(result, ERR_APPEXECFWK_FORM_LIVE_OP_UNSUPPORTED);
+ 
+    // Cleanup
+    FormCustConfigMgr::GetInstance().liveFormSupportType = Constants::LIVE_FORM_NONE;
+ 
+    GTEST_LOG_(INFO) << "RequestOverflow_007 end";
+}
 // ========== ChangeSceneAnimationState Additional Tests ==========
 
 /**

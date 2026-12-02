@@ -155,4 +155,46 @@ HWTEST_F(FormErrorsTest, FormErrors_GetErrorMsgByExternalErrorCode_002, TestSize
     EXPECT_EQ(ret, "Permissions denied.");
     GTEST_LOG_(INFO) << "FormErrors_GetErrorMsgByExternalErrorCode_002 ends";
 }
+
+/**
+ * @tc.number: FormErrors_QueryExternalErrorCode_003
+ * @tc.name: QueryExternalErrorCode
+ * @tc.desc: Verify ERR_APPEXECFWK_FORM_EMULATOR_NOT_SUPPORTED is mapped to external error 804
+ */
+HWTEST_F(FormErrorsTest, FormErrors_QueryExternalErrorCode_003, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "FormErrors_QueryExternalErrorCode_003 starts";
+    FormErrors formErrors;
+    auto ret = formErrors.QueryExternalErrorCode(ERR_APPEXECFWK_FORM_EMULATOR_NOT_SUPPORTED);
+    EXPECT_EQ(ret, ERR_FORM_EXTERNAL_EMULATOR_NOT_SUPPORTED);
+    GTEST_LOG_(INFO) << "FormErrors_QueryExternalErrorCode_003 ends";
+}
+ 
+/**
+ * @tc.number: FormErrors_QueryExternalErrorMessage_003
+ * @tc.name: QueryExternalErrorMessage
+ * @tc.desc: Verify the emulator-unsupported internal error maps to the standard external message
+ */
+HWTEST_F(FormErrorsTest, FormErrors_QueryExternalErrorMessage_003, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "FormErrors_QueryExternalErrorMessage_003 starts";
+    FormErrors formErrors;
+    std::string ret = formErrors.QueryExternalErrorMessage(ERR_APPEXECFWK_FORM_EMULATOR_NOT_SUPPORTED, ERR_OK);
+    EXPECT_EQ(ret, "The capability is not supported on the emulator at this time.");
+    GTEST_LOG_(INFO) << "FormErrors_QueryExternalErrorMessage_003 ends";
+}
+ 
+/**
+ * @tc.number: FormErrors_GetErrorMsgByExternalErrorCode_003
+ * @tc.name: GetErrorMsgByExternalErrorCode
+ * @tc.desc: Verify the 804 external error code maps to the standard emulator-unsupported message
+ */
+HWTEST_F(FormErrorsTest, FormErrors_GetErrorMsgByExternalErrorCode_003, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "FormErrors_GetErrorMsgByExternalErrorCode_003 starts";
+    FormErrors formErrors;
+    std::string ret = formErrors.GetErrorMsgByExternalErrorCode(ERR_FORM_EXTERNAL_EMULATOR_NOT_SUPPORTED);
+    EXPECT_EQ(ret, "The capability is not supported on the emulator at this time.");
+    GTEST_LOG_(INFO) << "FormErrors_GetErrorMsgByExternalErrorCode_003 ends";
+}
 } // namespace
