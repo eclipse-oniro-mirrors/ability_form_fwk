@@ -168,7 +168,8 @@ ani_object EtsLiveFormExtensionContext::CreateEtsLiveFormExtensionContext(
         ani_native_function { "nativeDisconnectServiceExtensionAbility", SIGNATURE_DISCONNECT_SERVICE_EXTENSION,
             reinterpret_cast<void *>(EtsLiveFormExtensionContext::DisconnectServiceExtensionAbility) },
     };
-    if ((status = env->Class_BindNativeMethods(cls, functions.data(), functions.size())) != ANI_OK) {
+    if ((status = env->Class_BindNativeMethods(cls, functions.data(), functions.size())) != ANI_OK
+        && status != ANI_ALREADY_BINDED) {
         HILOG_ERROR("[%{public}s]status:%{public}d", __FUNCTION__, status);
         return nullptr;
     }
