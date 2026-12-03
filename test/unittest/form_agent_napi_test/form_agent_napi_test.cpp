@@ -29,9 +29,8 @@
 #define private public
 #include "js_form_host.h"
 #include "napi_form_util.h"
-#undef private
-
 #include "js_form_agent.h"
+#undef private
 
 using namespace testing::ext;
 using namespace OHOS;
@@ -348,5 +347,95 @@ HWTEST_F(FormAgentNapiTest, FormAgentNapiTest_GetVisibleFormRect_HostNapi_003, T
     EXPECT_NE(externalCode, ERR_FORM_EXTERNAL_IPC_ERROR);
 
     GTEST_LOG_(INFO) << "FormAgentNapiTest_GetVisibleFormRect_HostNapi_003 ends";
+}
+
+/**
+ * @tc.name: FormAgentNapiTest_RequestDeleteForms_Napi_001
+ * @tc.desc: Verify the parameter parser entry rejects a null env without crashing.
+ *           Host unit tests have no live napi env, so only the guarded entry is
+ *           observable; the argc/array/element branches need a real env and are
+ *           covered by on-device testing.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FormAgentNapiTest, FormAgentNapiTest_RequestDeleteForms_Napi_001, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "FormAgentNapiTest_RequestDeleteForms_Napi_001 starts";
+
+    // The combined env/argc guard short-circuits ahead of any napi call, so argc
+    // values below, inside and above the [1, 2] window are all rejected safely.
+    JsFormAgent jsFormAgent;
+    std::vector<int64_t> parsedFormIds;
+    napi_value argv[3] = {nullptr, nullptr, nullptr};
+    EXPECT_FALSE(jsFormAgent.ParseRequestDeleteFormsParams(nullptr, 0, argv, parsedFormIds));
+    EXPECT_FALSE(jsFormAgent.ParseRequestDeleteFormsParams(nullptr, 1, argv, parsedFormIds));
+    EXPECT_FALSE(jsFormAgent.ParseRequestDeleteFormsParams(nullptr, 3, argv, parsedFormIds));
+    EXPECT_TRUE(parsedFormIds.empty());
+
+    GTEST_LOG_(INFO) << "FormAgentNapiTest_RequestDeleteForms_Napi_001 ends";
+}
+
+/**
+ * @tc.name: FormAgentNapiTest_RequestDeleteForms_Napi_002
+ * @tc.desc: Verify the per-element parse primitive used on the valid-array path:
+ *           decimal strings parse to their int64 values, non-numeric strings are
+ *           rejected, and the empty string (accepted by the primitive) explains
+ *           the parser's explicit empty guard.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FormAgentNapiTest, FormAgentNapiTest_RequestDeleteForms_Napi_002, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "FormAgentNapiTest_RequestDeleteForms_Napi_002 starts";
+
+    // Valid element: a decimal string parses through with its value intact.
+    int64_t parsedValue = -1;
+    EXPECT_TRUE(ConvertStringToInt64("123456789", parsedValue));
+    EXPECT_EQ(parsedValue, 123456789);
+
+    // Invalid element: strings that are not numeric fail the parse.
+    parsedValue = -1;
+    EXPECT_FALSE(ConvertStringToInt64("12ab", parsedValue));
+
+    // Quirk lock: the primitive treats "" as 0 by itself, which is exactly why
+    // the parser adds an explicit empty-string guard before converting elements.
+    parsedValue = -1;
+    EXPECT_TRUE(ConvertStringToInt64("", parsedValue));
+    EXPECT_EQ(parsedValue, 0);
+
+    // Shared cap applied to the formIds vector by both proxy and stub handler.
+    EXPECT_EQ(Constants::MAX_FORM_IDS_SIZE, 1024);
+
+    GTEST_LOG_(INFO) << "FormAgentNapiTest_RequestDeleteForms_Napi_002 ends";
+}
+
+/**
+ * @tc.name: FormAgentNapiTest_RequestDeleteForms_Napi_003
+ * @tc.desc: Verify the reject-code contract of the promise: the adapter's failure
+ *           modes (NOT_EXIST_ID / OPERATION_NOT_SELF / GET_BUNDLE_FAILED) resolve
+ *           to their declared external codes through the error table used by the
+ *           reject path.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FormAgentNapiTest, FormAgentNapiTest_RequestDeleteForms_Napi_003, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "FormAgentNapiTest_RequestDeleteForms_Napi_003 starts";
+
+    // No formId matches a DB record: the whole batch is treated as invalid.
+    int32_t externalCode = 0;
+    std::string message;
+    FormMgr::GetInstance().GetExternalError(ERR_APPEXECFWK_FORM_NOT_EXIST_ID, externalCode, message);
+    EXPECT_EQ(externalCode, ERR_FORM_EXTERNAL_FORM_ID_NOT_EXIST);
+    EXPECT_EQ(externalCode, 16501001);
+
+    // Forms owned by someone else get skipped.
+    FormMgr::GetInstance().GetExternalError(ERR_APPEXECFWK_FORM_OPERATION_NOT_SELF, externalCode, message);
+    EXPECT_EQ(externalCode, ERR_FORM_EXTERNAL_OPERATION_FORM_NOT_SELF);
+    EXPECT_EQ(externalCode, 16501003);
+
+    // Failure to resolve the caller bundle.
+    FormMgr::GetInstance().GetExternalError(ERR_APPEXECFWK_FORM_GET_BUNDLE_FAILED, externalCode, message);
+    EXPECT_EQ(externalCode, ERR_FORM_EXTERNAL_GET_INFO_FAILED);
+    EXPECT_EQ(externalCode, 16500100);
+
+    GTEST_LOG_(INFO) << "FormAgentNapiTest_RequestDeleteForms_Napi_003 ends";
 }
 }  // namespace

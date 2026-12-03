@@ -33,6 +33,7 @@ ohos_unittest("FormAgentNapiTest") {
 
   sources = [
     "form_agent_napi_test.cpp",
+    "${form_fwk_path}/frameworks/js/napi/form_agent/js_form_agent.cpp",
     "${form_fwk_path}/frameworks/js/napi/form_host/js_form_host.cpp",
   ]
 
@@ -43,6 +44,8 @@ ohos_unittest("FormAgentNapiTest") {
     "${form_fwk_path}:fmskit_native",
     "${form_fwk_path}:form_common_info",
     "${form_fwk_path}:form_host_delegate_stub",
+    "${form_fwk_path}:form_manager",
+    "${form_fwk_path}:form_utils",
   ]
 
   external_deps = [

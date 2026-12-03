@@ -814,6 +814,27 @@ ErrCode FormMgr::RequestPublishForm(Want &want, bool withFormBindingData,
     return ret;
 }
 
+/**
+ * @brief Ask the forms service to remove the caller-added forms.
+ * @param formIds The id array of the target forms to remove.
+ * @param successCount Outputs how many forms were notified successfully.
+ * @return Returns ERR_OK on success, others on failure.
+ */
+ErrCode FormMgr::RequestDeleteForms(const std::vector<int64_t> &formIds, int32_t &successCount)
+{
+    HILOG_INFO("[%{public}s]call", __FUNCTION__);
+    ErrCode connectRet = Connect();
+    if (connectRet != ERR_OK) {
+        HILOG_ERROR("[%{public}s]connect failed, ret:%{public}d", __FUNCTION__, connectRet);
+        return connectRet;
+    }
+    std::shared_lock<std::shared_mutex> connGuard(connectMutex_);
+    if (remoteProxy_ == nullptr) {
+        HILOG_ERROR("[%{public}s]null remoteProxy_", __FUNCTION__);
+        return ERR_APPEXECFWK_FORM_COMMON_CODE;
+    }
+    return remoteProxy_->RequestDeleteForms(formIds, successCount);
+}
 ErrCode FormMgr::SetPublishFormResult(const int64_t formId, Constants::PublishFormResult &errorCodeInfo)
 {
     HILOG_INFO("[%{public}s]call", __FUNCTION__);

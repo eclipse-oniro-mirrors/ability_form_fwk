@@ -51,12 +51,16 @@ public:
 
     static void Finalizer(napi_env env, void* data, void* hint);
     static napi_value RequestPublishForm(napi_env env, napi_callback_info info);
+    static napi_value RequestDeleteForms(napi_env env, napi_callback_info info);
     static napi_value UpdateFormCrossBundle(napi_env env, napi_callback_info info);
     static napi_value GetAvailableFormHostServices(napi_env env, napi_callback_info info);
     static napi_value RequestPublishFormCrossDevice(napi_env env, napi_callback_info info);
     static napi_value GetVisibleFormRect(napi_env env, napi_callback_info info);
 private:
     napi_value OnRequestPublishForm(napi_env env, size_t argc, napi_value* argv);
+    napi_value OnRequestDeleteForms(napi_env env, size_t argc, napi_value* argv);
+    bool ParseRequestDeleteFormsParams(napi_env env, size_t argc, napi_value* argv,
+        std::vector<int64_t> &formIdList);
     napi_value OnUpdateFormCrossBundle(napi_env env, size_t argc, napi_value* argv);
     bool ParseUpdateFormCrossBundleParams(napi_env env, size_t argc, napi_value* argv,
         std::shared_ptr<UpdateFormCrossBundleCallbackInfo> &callbackInfo, napi_value &lastParam);

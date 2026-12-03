@@ -42,6 +42,7 @@ void MockUnregisterFormWantCallback(int mockRet);
 void MockRegisterDeleteFormsCallback(int mockRet);
 void MockUnregisterDeleteFormsCallback(int mockRet);
 void MockDeleteForms(int mockRet);
+void MockRequestDeleteForms(int mockRet, int32_t mockSuccessCount); // sets ret + notified count
 void MockUpdateFormCrossBundle(int mockRet);
 void MockUpdateFormCrossBundle(int mockRet);
 void MockUpdateFormsWithReminderAgent(int mockRet);

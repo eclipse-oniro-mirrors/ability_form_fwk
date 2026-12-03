@@ -1326,6 +1326,54 @@ int FormMgrProxy::DeleteInvalidForms(const std::vector<int64_t> &formIds, const 
 }
 
 /**
+ * @brief Ask the forms service to remove the caller-added forms (notify-only, best-effort).
+ * @param formIds Indicates the id list of the target forms to remove.
+ * @param successCount Outputs how many forms were notified successfully.
+ * @return Returns ERR_OK on success, others on failure.
+ */
+int32_t FormMgrProxy::RequestDeleteForms(const std::vector<int64_t> &formIds, int32_t &successCount)
+{
+    MessageParcel data;
+    if (!WriteInterfaceToken(data)) {
+        HILOG_ERROR("[%{public}s]write interface token failed", __FUNCTION__);
+        return ERR_APPEXECFWK_PARCEL_ERROR;
+    }
+    if (formIds.size() > Constants::MAX_FORM_IDS_SIZE) {
+        HILOG_ERROR("[%{public}s]formIds size %{public}zu exceeds limit %{public}d", __FUNCTION__,
+            formIds.size(), Constants::MAX_FORM_IDS_SIZE);
+        return ERR_APPEXECFWK_FORM_COMMON_CODE;
+    }
+    if (!data.WriteInt64Vector(formIds)) {
+        HILOG_ERROR("[%{public}s]write vector formIds failed", __FUNCTION__);
+        return ERR_APPEXECFWK_PARCEL_ERROR;
+    }
+
+    // Synchronous transact: the reply parcel holds errCode plus successCount.
+    MessageParcel reply;
+    MessageOption option;
+    int error = SendTransactCmd(IFormMgr::Message::FORM_MGR_REQUEST_DELETE_FORMS, data, reply, option);
+    if (error != ERR_OK) {
+        HILOG_ERROR("[%{public}s]SendRequest:%{public}d failed", __FUNCTION__, error);
+        return ERR_APPEXECFWK_FORM_SEND_FMS_MSG;
+    }
+
+    int32_t result = 0;
+    if (!reply.ReadInt32(result)) {
+        HILOG_ERROR("[%{public}s]read result failed", __FUNCTION__);
+        return ERR_APPEXECFWK_PARCEL_ERROR;
+    }
+    if (result != ERR_OK) {
+        HILOG_ERROR("[%{public}s]read reply result failed", __FUNCTION__);
+        return result;
+    }
+    if (!reply.ReadInt32(successCount)) {
+        HILOG_ERROR("read successCount failed");
+        return ERR_APPEXECFWK_PARCEL_ERROR;
+    }
+    return result;
+}
+
+/**
  * @brief Acquire form state info by passing a set of parameters (using Want) to the form provider.
  * @param want Indicates a set of parameters to be transparently passed to the form provider.
  * @param callerToken Caller ability token.

@@ -997,6 +997,44 @@ int FormLifecycleAdapter::DeleteInvalidForms(const std::vector<int64_t> &formIds
     return ERR_OK;
 }
 
+int FormLifecycleAdapter::RequestDeleteForms(const std::vector<int64_t> &formIds, int32_t &successCount)
+{
+    successCount = 0;
+    std::string callerBundleName;
+    if (FormBmsHelper::GetInstance().GetCallerBundleName(callerBundleName) != ERR_OK) {
+        HILOG_ERROR("[%{public}s]get caller bundleName failed", __FUNCTION__);
+        return ERR_APPEXECFWK_FORM_GET_BMS_FAILED;
+    }
+    int32_t userId = FormUtil::GetCallerUserId(IPCSkeleton::GetCallingUid());
+
+    // Notification only: each host performs its own deleteForm; per-form failure is skipped best-effort.
+    std::vector<int64_t> ownedIds;
+    ErrCode lastError = ERR_APPEXECFWK_FORM_COMMON_CODE;
+    for (int64_t formId : formIds) {
+        FormRecord record;
+        if (FormDbCache::GetInstance().GetDBRecord(formId, record) != ERR_OK) {
+            HILOG_WARN("formId:%{public}" PRId64 " not exist, skip", formId);
+            lastError = ERR_APPEXECFWK_FORM_NOT_EXIST_ID;
+            continue;
+        }
+        // Ownership check: only the provider bundle on the calling user is allowed to request this.
+        if (record.bundleName != callerBundleName || record.providerUserId != userId) {
+            HILOG_WARN("formId:%{public}" PRId64 " not owned by caller, skip", formId);
+            lastError = ERR_APPEXECFWK_FORM_OPERATION_NOT_SELF;
+            continue;
+        }
+        ownedIds.emplace_back(formId);
+    }
+    if (ownedIds.empty()) {
+        HILOG_ERROR("[%{public}s]no owned formId, lastError:%{public}d", __FUNCTION__, lastError);
+        return lastError;
+    }
+    FormDataMgr::GetInstance().CleanHostRemovedForms(ownedIds);
+    successCount = static_cast<int32_t>(ownedIds.size());
+    HILOG_INFO("[%{public}s]notified %{public}d forms", __FUNCTION__, successCount);
+    return ERR_OK;
+}
+
 #ifdef THEME_MGR_ENABLE
 int FormLifecycleAdapter::AddThemeDBRecord(const Want &want, int64_t formId)
 {

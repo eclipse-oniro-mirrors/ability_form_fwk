@@ -119,6 +119,12 @@ int FormMgrAdapterFacade::DeleteInvalidForms(const std::vector<int64_t> &formIds
     return FormLifecycleAdapter::GetInstance().DeleteInvalidForms(formIds, callerToken, numFormsDeleted);
 }
 
+int FormMgrAdapterFacade::RequestDeleteForms(const std::vector<int64_t> &formIds, int32_t &successCount)
+{
+    HILOG_INFO("[%{public}s]formIds count:%{public}zu", __FUNCTION__, formIds.size());
+    return FormLifecycleAdapter::GetInstance().RequestDeleteForms(formIds, successCount);
+}
+
 int FormMgrAdapterFacade::DeleteForm(const int64_t formId, const sptr<IRemoteObject> &callerToken)
 {
     return FormLifecycleAdapter::GetInstance().DeleteForm(formId, callerToken);

@@ -89,6 +89,8 @@ namespace {
     int g_registerDeleteFormsCallback = OHOS::ERR_OK;
     int g_unregisterDeleteFormsCallback = OHOS::ERR_OK;
     int g_deleteForms = OHOS::ERR_OK;
+    int g_requestDeleteFormsRet = OHOS::ERR_OK;
+    int32_t g_requestDeleteFormsCount = 0;
     int g_getVisibleFormRect = OHOS::ERR_OK;
     int g_registerGetVisibleFormRectProxy = OHOS::ERR_OK;
     int g_unregisterGetVisibleFormRectProxy = OHOS::ERR_OK;
@@ -280,6 +282,12 @@ void MockUnregisterDeleteFormsCallback(int mockRet)
 void MockDeleteForms(int mockRet)
 {
     g_deleteForms = mockRet;
+}
+
+void MockRequestDeleteForms(int mockRet, int32_t mockSuccessCount)
+{
+    g_requestDeleteFormsRet = mockRet;
+    g_requestDeleteFormsCount = mockSuccessCount;
 }
 
 void MockUpdateFormCrossBundle(int mockRet)
@@ -687,6 +695,13 @@ ErrCode FormMgrAdapterFacade::UnregisterDeleteFormsCallback()
 ErrCode FormMgrAdapterFacade::DeleteForms(const std::vector<FormRecordFilter> &filters)
 {
     return g_deleteForms;
+}
+
+int FormMgrAdapterFacade::RequestDeleteForms(const std::vector<int64_t> &formIds, int32_t &successCount)
+{
+    GTEST_LOG_(INFO) << "RequestDeleteForms called, mock ret " << g_requestDeleteFormsRet;
+    successCount = g_requestDeleteFormsCount;
+    return g_requestDeleteFormsRet;
 }
 
 ErrCode FormMgrAdapterFacade::UpdateFormCrossBundle(const int64_t formId, const int32_t callingUid,

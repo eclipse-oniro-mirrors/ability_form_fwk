@@ -548,6 +548,8 @@ constexpr HandlerEntry kEntries[] = {
     {IFormMgr::Message::FORM_MGR_OPEN_LIVE_FORM_PAGE,
         FormIpcHandlers::HandleOpenLiveFormPage,
         MakePolicy()},
+    {IFormMgr::Message::FORM_MGR_REQUEST_DELETE_FORMS, FormIpcHandlers::HandleRequestDeleteForms,
+        MakePolicy({CheckType::SystemCaller})},
 };
 
 constexpr size_t ENTRY_COUNT = sizeof(kEntries) / sizeof(kEntries[0]);

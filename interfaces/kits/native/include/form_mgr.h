@@ -315,6 +315,14 @@ public:
      */
     ErrCode RequestPublishFormCrossUser(Want &want, int32_t userId, int64_t &formId);
 
+    /**
+     * @brief Ask the forms service to remove the caller-added forms (notify-only, best-effort).
+     * @param formIds The id array of the target forms to remove.
+     * @param successCount Outputs how many forms were notified successfully.
+     * @return Returns ERR_OK on success, others on failure.
+     */
+    ErrCode RequestDeleteForms(const std::vector<int64_t> &formIds, int32_t &successCount);
+
     ErrCode SetPublishFormResult(const int64_t formId, Constants::PublishFormResult &errorCodeInfo);
 
     ErrCode AcquireAddFormResult(const int64_t formId);

@@ -14,13 +14,13 @@ FormAmsHelper::FormAmsHelper() {}
 FormAmsHelper::~FormAmsHelper() {}
 
 ErrCode FormAmsHelper::ConnectServiceAbility(
-    const Want &want, const sptr<AAFwk::IAbilityConnection> &connect)
+    const Want &want, const sptr<FormAbilityConnection> &connect)
 {
     return ERR_OK;
 }
 
 ErrCode FormAmsHelper::ConnectServiceAbilityWithUserId(
-    const Want &want, const sptr<AAFwk::IAbilityConnection> &connect, int32_t userId)
+    const Want &want, const sptr<FormAbilityConnection> &connect, int32_t userId)
 {
     return ERR_OK;
 }
@@ -53,9 +53,9 @@ ErrCode FormAmsHelper::StopExtensionAbility(const Want &want)
     return ERR_OK;
 }
 
-void FormAmsHelper::RegisterConfigurationObserver() {}
+void FormAmsHelper::RegisterConfigurationObserver(int32_t userId) {}
 
-void FormAmsHelper::UnRegisterConfigurationObserver() {}
+void FormAmsHelper::UnRegisterConfigurationObserver(int32_t userId) {}
 
 ErrCode FormAmsHelper::StartAbilityOnlyUIAbility(Want &want, const sptr<IRemoteObject> &callerToken,
     uint32_t specifyTokenId, const int32_t userId)

@@ -155,6 +155,7 @@ int32_t HandleUpdateFormsWithReminderAgent(IFormMgr &svc, MessageParcel &data, M
 int32_t HandleOpenFormManagePage(IFormMgr &svc, MessageParcel &data, MessageParcel &reply);
 int32_t HandleOpenFormEditSecondPage(IFormMgr &svc, MessageParcel &data, MessageParcel &reply);
 int32_t HandleOpenLiveFormPage(IFormMgr &svc, MessageParcel &data, MessageParcel &reply);
+int32_t HandleRequestDeleteForms(IFormMgr &service, MessageParcel &request, MessageParcel &response);
 } // namespace FormIpcHandlers
 } // namespace AppExecFwk
 } // namespace OHOS
