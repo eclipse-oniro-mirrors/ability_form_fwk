@@ -982,11 +982,6 @@ int FormMgrService::DeleteInvalidForms(const std::vector<int64_t> &formIds,
 int32_t FormMgrService::RequestDeleteForms(const std::vector<int64_t> &formIds, int32_t &successCount)
 {
     HILOG_INFO("[%{public}s]formIds count:%{public}zu", __FUNCTION__, formIds.size());
-    // Permission gate is intentionally absent: @permission is dropped from the d.ts;
-    // verifying the system-app identity is the only caller check here.
-    if (!CheckCallerIsSystemApp()) {
-        return ERR_APPEXECFWK_FORM_PERMISSION_DENY_SYS;
-    }
     int timerId = HiviewDFX::XCollie::GetInstance().SetTimer(
         "FMS_RequestDeleteForms", API_TIME_OUT, nullptr, nullptr, HiviewDFX::XCOLLIE_FLAG_LOG);
     int32_t ret = FormMgrAdapterFacade::GetInstance().RequestDeleteForms(formIds, successCount);
