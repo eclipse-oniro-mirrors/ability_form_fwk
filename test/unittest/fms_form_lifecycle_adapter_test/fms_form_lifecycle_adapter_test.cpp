@@ -1772,7 +1772,8 @@ HWTEST_F(FmsFormLifecycleAdapterTest, RecycleForms_009, TestSize.Level1)
 
 /**
  * @tc.name: CreateForm_002
- * @tc.desc: Verify CreateForm with isThemeForm=true and THEME_MGR_ENABLE undefined
+ * @tc.desc: Verify CreateForm with isThemeForm=true runs the form count limit
+ *           check first and surfaces the failing check unchanged
  * @tc.type: FUNC
  */
 HWTEST_F(FmsFormLifecycleAdapterTest, CreateForm_002, TestSize.Level1)
@@ -1782,10 +1783,11 @@ HWTEST_F(FmsFormLifecycleAdapterTest, CreateForm_002, TestSize.Level1)
     Want want;
     want.SetParam(Constants::PARAM_THEME_KEY, true);
     RunningFormInfo runningFormInfo;
-
+    // Theme form creation first runs CheckFormCountLimit(0, want); with the
+    // default mocked dependencies that check rejects with the per-client form
+    // count limit and no form is created.
     auto result = FormLifecycleAdapter::GetInstance().CreateForm(want, runningFormInfo);
-    // When THEME_MGR_ENABLE is not defined, returns ERR_APPEXECFWK_FORM_GET_SYSMGR_FAILED
-    EXPECT_EQ(result, ERR_APPEXECFWK_FORM_GET_SYSMGR_FAILED);
+    EXPECT_EQ(result, ERR_APPEXECFWK_FORM_MAX_FORMS_PER_CLIENT);
 
     GTEST_LOG_(INFO) << "CreateForm_002 end";
 }

@@ -4767,7 +4767,10 @@ HWTEST_F(FormMgrStubTest, FormMgrStubTest_RequestDeleteForms_002, TestSize.Level
     ASSERT_TRUE(stub != nullptr);
     MessageParcel data;
     MessageParcel reply;
-    // The formIds vector is deliberately missing so ReadInt64Vector fails inside the handler
+    // A truncated vector header: the count says two elements but the payload is
+    // missing, so ReadInt64Vector fails inside the handler (an empty parcel would
+    // legitimately read back an empty vector).
+    ASSERT_TRUE(data.WriteInt32(2));
     auto handlerRet = FormIpcHandlers::HandleRequestDeleteForms(*stub, data, reply);
     EXPECT_EQ(handlerRet, ERR_APPEXECFWK_PARCEL_ERROR);
     EXPECT_EQ(stub->deleteCallCount, 0);

@@ -6090,6 +6090,9 @@ HWTEST_F(FormMgrTest, FormMgrTest_RequestDeleteForms_001, TestSize.Level1) {
  */
 HWTEST_F(FormMgrTest, FormMgrTest_RequestDeleteForms_002, TestSize.Level1) {
     GTEST_LOG_(INFO) << "FormMgrTest_RequestDeleteForms_002 starts";
+    // Drop the injected proxy first, otherwise Connect() short-circuits via
+    // IsRemoteProxyValid() and never consults the substituted samgr.
+    FormMgr::GetInstance().SetFormMgrService(nullptr);
     sptr<MockSystemAbilityManager> mockSamgr = new (std::nothrow) MockSystemAbilityManager();
     ASSERT_NE(mockSamgr, nullptr);
     sptr<ISystemAbilityManager> backupSamgr = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
