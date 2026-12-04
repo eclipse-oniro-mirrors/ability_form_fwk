@@ -33,6 +33,7 @@
 #include "bms_mgr/form_bms_helper.h"
 #include "common/timer_mgr/form_timer_mgr.h"
 #include "common/util/form_util.h"
+#include "data_center/form_info/form_info_helper.h"
 #include "data_center/database/form_db_cache.h"
 #include "data_center/form_cache_mgr.h"
 #include "feature/bundle_distributed/form_distributed_mgr.h"
@@ -51,44 +52,6 @@ namespace OHOS {
 namespace AppExecFwk {
 using namespace FormAdapterConstants;
 
-namespace {
-// FormInfoMgr (storage) and BMS both return a per-module form list; picking the requested
-// form out of it follows the same rule in both paths.
-bool MatchFormInfo(const std::vector<FormInfo> &formInfos, const std::string &abilityName,
-    const std::string &formName, const std::string &moduleName, FormInfo &formInfo)
-{
-    for (const auto &form : formInfos) {
-        if (form.abilityName != abilityName) {
-            continue;
-        }
-        if ((formName.empty() && form.defaultFlag) || form.name == formName) {
-            formInfo = form;
-            formInfo.moduleName = moduleName;
-            return true;
-        }
-    }
-    return false;
-}
-
-ErrCode GetFormInfoFromBms(const Want &want, const BundleInfo &bundleInfo, FormInfo &formInfo)
-{
-    std::string moduleName = want.GetStringParam(Constants::PARAM_MODULE_NAME_KEY);
-    std::string abilityName = want.GetElement().GetAbilityName();
-    std::string formName = want.GetStringParam(Constants::PARAM_FORM_NAME_KEY);
-    std::vector<FormInfo> formInfos;
-    if (!FormBmsHelper::GetInstance().GetFormsInfoByModule(bundleInfo.name, moduleName, formInfos)) {
-        HILOG_ERROR("get forms info from bms failed,bundleName:%{public}s", bundleInfo.name.c_str());
-        return ERR_APPEXECFWK_FORM_GET_INFO_FAILED;
-    }
-    if (!MatchFormInfo(formInfos, abilityName, formName, moduleName, formInfo)) {
-        HILOG_INFO("form not found in bms,bundleName:%{public}s,abilityName:%{public}s",
-            bundleInfo.name.c_str(), abilityName.c_str());
-        return ERR_APPEXECFWK_FORM_NOT_SUPPORTED;
-    }
-    return ERR_OK;
-}
-}
-
 FormCommonAdapter::FormCommonAdapter()
     : formDataMgr_(&FormDataMgr::GetInstance()),
       formInfoMgr_(&FormInfoMgr::GetInstance())
@@ -99,6 +62,32 @@ FormCommonAdapter::FormCommonAdapter()
 FormCommonAdapter::~FormCommonAdapter()
 {
     HILOG_DEBUG("FormCommonAdapter destroyed");
+}
+
+void FormCommonAdapter::RefreshStaleFormInfo(const Want &want, const BundleInfo &bundleInfo, FormInfo &formInfo)
+{
+    HILOG_WARN("storage form info stale,bundleName:%{public}s,storage version:%{public}u,bundle version:%{public}u",
+        bundleInfo.name.c_str(), formInfo.versionCode, bundleInfo.versionCode);
+    std::string moduleName = want.GetStringParam(Constants::PARAM_MODULE_NAME_KEY);
+    std::string abilityName = want.GetElement().GetAbilityName();
+    std::string formName = want.GetStringParam(Constants::PARAM_FORM_NAME_KEY);
+    // Same sources the FormInfoMgr reload uses. Fail open on no fresh match.
+    std::vector<FormInfo> freshFormInfos;
+    FormBmsHelper::GetInstance().GetFormsInfoByModule(bundleInfo.name, moduleName, freshFormInfos);
+    FormInfoHelper::LoadStageFormConfigInfo(bundleInfo, freshFormInfos,
+        FormUtil::GetCallerUserId(IPCSkeleton::GetCallingUid()));
+
+    for (const auto &fresh : freshFormInfos) {
+        if (fresh.moduleName != moduleName || fresh.abilityName != abilityName) {
+            continue;
+        }
+        if ((formName.empty() && fresh.defaultFlag) || fresh.name == formName) {
+            HILOG_WARN("refresh stale form info success,formName:%{public}s", fresh.name.c_str());
+            formInfo = fresh;
+            return;
+        }
+    }
+    HILOG_WARN("no fresh form info found,keep stale info,bundleName:%{public}s", bundleInfo.name.c_str());
 }
 
 ErrCode FormCommonAdapter::GetFormConfigInfo(const Want& want, FormItemInfo &formItemInfo)
@@ -113,10 +102,13 @@ ErrCode FormCommonAdapter::GetFormConfigInfo(const Want& want, FormItemInfo &for
     }
 
     FormInfo formInfo;
-    errCode = GetFormInfo(want, bundleInfo, formInfo);
+    errCode = GetFormInfo(want, formInfo);
     if (errCode != ERR_OK) {
         HILOG_ERROR("Get target form info failed");
         return errCode;
+    }
+    if (formInfo.versionCode != bundleInfo.versionCode) {
+        RefreshStaleFormInfo(want, bundleInfo, formInfo);
     }
     if (!formInfo.IsValid()) {
         HILOG_ERROR("invalid formInfo");
@@ -136,7 +128,21 @@ ErrCode FormCommonAdapter::GetFormConfigInfo(const Want& want, FormItemInfo &for
         return ERR_APPEXECFWK_FORM_GET_INFO_FAILED;
     }
 
-    int formLocation = want.GetParams().GetIntParam(Constants::FORM_LOCATION_KEY,
+    int formLocation = 0;
+    errCode = SetFormLocationAndRenderingMode(want, formItemInfo, formLocation);
+    if (errCode != ERR_OK) {
+        return errCode;
+    }
+
+    SetFormEnableAndLockState(formInfo, formItemInfo, formLocation);
+
+    return ERR_OK;
+}
+
+ErrCode FormCommonAdapter::SetFormLocationAndRenderingMode(const Want& want,
+    FormItemInfo &formItemInfo, int &formLocation)
+{
+    formLocation = want.GetParams().GetIntParam(Constants::FORM_LOCATION_KEY,
         static_cast<int>(Constants::FormLocation::OTHER));
     if (formLocation < static_cast<int32_t>(Constants::FormLocation::OTHER) ||
             formLocation >= static_cast<int32_t>(Constants::FormLocation::FORM_LOCATION_END)) {
@@ -154,9 +160,6 @@ ErrCode FormCommonAdapter::GetFormConfigInfo(const Want& want, FormItemInfo &for
         return ERR_APPEXECFWK_FORM_INVALID_PARAM;
     }
     formItemInfo.SetRenderingMode((Constants::RenderingMode)renderingMode);
-
-    SetFormEnableAndLockState(formInfo, formItemInfo, formLocation);
-
     return ERR_OK;
 }
 
@@ -278,40 +281,20 @@ ErrCode FormCommonAdapter::GetFormInfo(const AAFwk::Want &want, FormInfo &formIn
     }
 
     std::string formName = want.GetStringParam(Constants::PARAM_FORM_NAME_KEY);
-    if (!MatchFormInfo(formInfos, abilityName, formName, moduleName, formInfo)) {
-        HILOG_ERROR("[%{public}s]fail get form info,abilityName:%{public}s,formName:%{public}s,userId:%{public}d",
-            __FUNCTION__,
-            abilityName.c_str(), formName.c_str(), userId);
-        return ERR_APPEXECFWK_FORM_NOT_SUPPORTED;
-    }
-    HILOG_INFO("[%{public}s]GetFormInfo end", __FUNCTION__);
-    return ERR_OK;
-}
-
-ErrCode FormCommonAdapter::GetFormInfo(const AAFwk::Want &want, const BundleInfo &bundleInfo,
-    FormInfo &formInfo)
-{
-    ErrCode errCode = GetFormInfo(want, formInfo);
-    if (errCode == ERR_OK) {
-        if (formInfo.versionCode == bundleInfo.versionCode) {
+    for (const auto &form : formInfos) {
+        if (form.abilityName != abilityName) {
+            continue;
+        }
+        if ((formName.empty() && form.defaultFlag) || form.name == formName) {
+            formInfo = form;
+            formInfo.moduleName = moduleName;
+            HILOG_INFO("GetFormInfo end");
             return ERR_OK;
         }
-        HILOG_WARN("storage form info stale,bundleName:%{public}s,storage version:%{public}u,"
-            "bundle version:%{public}u", bundleInfo.name.c_str(), formInfo.versionCode,
-            bundleInfo.versionCode);
-    } else if (errCode != ERR_APPEXECFWK_FORM_GET_BUNDLE_FAILED) {
-        // Permission denial must not reach BMS: the query carries FMS's own identity.
-        return errCode;
     }
-    // Stale or missing storage copy: fall back to BMS once.
-    FormInfo bmsFormInfo;
-    if (GetFormInfoFromBms(want, bundleInfo, bmsFormInfo) == ERR_OK) {
-        formInfo = bmsFormInfo;
-        return ERR_OK;
-    }
-    HILOG_WARN("BMS query failed,keep the storage form info,bundleName:%{public}s",
-        bundleInfo.name.c_str());
-    return errCode;
+    HILOG_ERROR("fail get form info,abilityName:%{public}s,formName:%{public}s,userId:%{public}d",
+        abilityName.c_str(), formName.c_str(), userId);
+    return ERR_APPEXECFWK_FORM_NOT_SUPPORTED;
 }
 
 ErrCode FormCommonAdapter::GetFormItemInfo(const AAFwk::Want &want, const BundleInfo &bundleInfo,

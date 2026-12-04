@@ -108,6 +108,12 @@ void FmsFormCommonAdapterTest::SetUp()
     // Default fail keeps AlignCloneProviderUid on caller appIndex so tests need no clone setup
     ON_CALL(*MockFormBmsHelper::obj, GetEnabledCloneIndex(_, _, _))
         .WillByDefault(Return(ERR_APPEXECFWK_FORM_GET_BMS_FAILED));
+    // Reference-returning mocks without a default action abort gmock, so seed an empty key.
+    static std::string emptyCapabilityKey;
+    ON_CALL(*MockFormDataMgr::obj, GetTransparencyFormCapabilityKey())
+        .WillByDefault(ReturnRef(emptyCapabilityKey));
+    ON_CALL(*MockFormDataMgr::obj, GetFormStandbyCapabilityKey())
+        .WillByDefault(ReturnRef(emptyCapabilityKey));
     // Default mocks: BMS is valid, so GetBundleInfoV9 works without per-test expectations.
     ON_CALL(*MockFormBmsHelper::obj, IsBundleMgrValid()).WillByDefault(Return(true));
 }
@@ -232,6 +238,99 @@ HWTEST_F(FmsFormCommonAdapterTest, GetFormConfigInfo_007, TestSize.Level1)
     EXPECT_EQ(result, ERR_OK);
 
     GTEST_LOG_(INFO) << "GetFormConfigInfo_007 end";
+}
+
+namespace {
+BundleInfo BuildStaleRefreshBundleInfo()
+{
+    BundleInfo bundleInfo;
+    bundleInfo.name = "com.test.stalebundle";
+    bundleInfo.versionCode = 100;
+    bundleInfo.moduleNames.push_back("entry");
+    bundleInfo.applicationInfo.isSystemApp = false;
+    HapModuleInfo moduleInfo;
+    moduleInfo.moduleName = "entry";
+    bundleInfo.hapModuleInfos.push_back(moduleInfo);
+    return bundleInfo;
+}
+
+FormInfo BuildTestFormInfo(uint32_t versionCode, const std::string &src)
+{
+    FormInfo formInfo;
+    formInfo.name = "widget";
+    formInfo.abilityName = "MainAbility";
+    formInfo.moduleName = "entry";
+    formInfo.versionCode = versionCode;
+    formInfo.supportDimensions.push_back(TEST_DIMENSION_ID);
+    formInfo.defaultDimension = TEST_DIMENSION_ID;
+    formInfo.src = src;
+    return formInfo;
+}
+
+void RunStaleRefreshScenario(const std::vector<FormInfo> &bmsFormInfos, const std::string &expectedSrc)
+{
+    Want want;
+    want.SetElementName("com.test.stalebundle", "MainAbility");
+    want.SetParam(Constants::PARAM_MODULE_NAME_KEY, std::string("entry"));
+    want.SetParam(Constants::PARAM_FORM_NAME_KEY, std::string("widget"));
+
+    FormItemInfo formItemInfo;
+    BundleInfo bundleInfo = BuildStaleRefreshBundleInfo();
+    std::vector<FormInfo> storageFormInfos = {BuildTestFormInfo(1, "stale_src")};
+
+    EXPECT_CALL(*MockFormBmsHelper::obj, GetBundleInfoV9(_, _, _))
+        .WillRepeatedly(DoAll(SetArgReferee<2>(bundleInfo), Return(ERR_OK)));
+    EXPECT_CALL(*MockFormInfoMgr::obj, GetFormsInfoByModule(_, _, _, _))
+        .WillRepeatedly(DoAll(SetArgReferee<2>(storageFormInfos), Return(ERR_OK)));
+    EXPECT_CALL(*MockFormBmsHelper::obj, GetFormsInfoByModule(_, _, _))
+        .WillRepeatedly(DoAll(SetArgReferee<2>(bmsFormInfos), Return(true)));
+    EXPECT_CALL(*MockFormBmsHelper::obj, GetCallerBundleName(_))
+        .WillRepeatedly(DoAll(SetArgReferee<0>("com.test.host"), Return(ERR_OK)));
+    EXPECT_CALL(*MockFormDistributedMgr::obj, IsBundleDistributed(_, _))
+        .WillRepeatedly(Return(false));
+    EXPECT_CALL(*MockFormDistributedMgr::obj, GetUiModuleName(_, _))
+        .WillRepeatedly(Return(""));
+    EXPECT_CALL(*MockFormBundleForbidMgr::obj, IsBundleForbidden(_))
+        .WillRepeatedly(Return(false));
+    EXPECT_CALL(*MockFormBundleLockMgr::obj, IsBundleProtect(_, _, _))
+        .WillRepeatedly(Return(false));
+    EXPECT_CALL(*MockFormDbCache::obj, GetDBRecord(_, _))
+        .WillRepeatedly(Return(ERR_APPEXECFWK_FORM_COMMON_CODE));
+    EXPECT_CALL(*MockFormInfoMgr::obj, IsMultiAppForm(_))
+        .WillRepeatedly(Return(false));
+    EXPECT_CALL(*MockIPCSkeleton::obj, GetCallingUid())
+        .WillRepeatedly(Return(TEST_CALLING_UID));
+    EXPECT_CALL(*MockFormBmsHelper::obj, GetBundleMgr())
+        .WillRepeatedly(Return(sptr<IBundleMgr>(new MockBundleMgrStub())));
+
+    auto result = FormCommonAdapter::GetInstance().GetFormConfigInfo(want, formItemInfo);
+    EXPECT_EQ(result, ERR_OK);
+    EXPECT_EQ(formItemInfo.GetFormSrc(), expectedSrc);
+}
+} // namespace
+
+/**
+ * @tc.name: GetFormConfigInfo_010
+ * @tc.desc: Verify stale storage form info is refreshed when versionCode differs
+ * @tc.type: FUNC
+ */
+HWTEST_F(FmsFormCommonAdapterTest, GetFormConfigInfo_010, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "GetFormConfigInfo_010 start";
+    RunStaleRefreshScenario({BuildTestFormInfo(100, "fresh_src")}, "fresh_src");
+    GTEST_LOG_(INFO) << "GetFormConfigInfo_010 end";
+}
+
+/**
+ * @tc.name: GetFormConfigInfo_011
+ * @tc.desc: Verify stale storage form info is kept when no fresh match is found
+ * @tc.type: FUNC
+ */
+HWTEST_F(FmsFormCommonAdapterTest, GetFormConfigInfo_011, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "GetFormConfigInfo_011 start";
+    RunStaleRefreshScenario({}, "stale_src");
+    GTEST_LOG_(INFO) << "GetFormConfigInfo_011 end";
 }
 
 // ========== Method 2: GetBundleInfo Tests ==========
@@ -381,287 +480,6 @@ HWTEST_F(FmsFormCommonAdapterTest, GetFormInfo_009, TestSize.Level1)
     EXPECT_EQ(result, ERR_OK);
 
     GTEST_LOG_(INFO) << "GetFormInfo_009 end";
-}
-
-// ========== Method 3: GetFormInfo (with bundleInfo) Tests ==========
-/**
- * @tc.name: GetFormInfoWithBundleInfo_001
- * @tc.desc: Verify fresh storage form info is returned without BMS query
- * @tc.type: FUNC
- */
-HWTEST_F(FmsFormCommonAdapterTest, GetFormInfoWithBundleInfo_001, TestSize.Level1)
-{
-    GTEST_LOG_(INFO) << "GetFormInfoWithBundleInfo_001 start";
-
-    Want want;
-    want.SetElementName("com.test.bundle", "MainAbility");
-    want.SetParam(Constants::PARAM_MODULE_NAME_KEY, std::string("entry"));
-    want.SetParam(Constants::PARAM_FORM_NAME_KEY, std::string("widget"));
-
-    FormInfo testFormInfo;
-    testFormInfo.name = "widget";
-    testFormInfo.abilityName = "MainAbility";
-    testFormInfo.moduleName = "entry";
-    testFormInfo.versionCode = 100;
-    testFormInfo.src = "storage_src";
-    std::vector<FormInfo> formInfos;
-    formInfos.push_back(testFormInfo);
-
-    BundleInfo bundleInfo;
-    bundleInfo.name = "com.test.bundle";
-    bundleInfo.versionCode = 100;
-
-    EXPECT_CALL(*MockFormInfoMgr::obj, GetFormsInfoByModule(_, _, _, _))
-        .WillOnce(DoAll(SetArgReferee<2>(formInfos), Return(ERR_OK)));
-    EXPECT_CALL(*MockIPCSkeleton::obj, GetCallingUid())
-        .WillOnce(Return(TEST_CALLING_UID));
-    EXPECT_CALL(*MockFormBmsHelper::obj, GetFormsInfoByModule(_, _, _))
-        .Times(0);
-
-    FormInfo formInfo;
-    auto result = FormCommonAdapter::GetInstance().GetFormInfo(want, bundleInfo, formInfo);
-    EXPECT_EQ(result, ERR_OK);
-    EXPECT_EQ(formInfo.src, std::string("storage_src"));
-
-    GTEST_LOG_(INFO) << "GetFormInfoWithBundleInfo_001 end";
-}
-
-/**
- * @tc.name: GetFormInfoWithBundleInfo_002
- * @tc.desc: Verify stale storage form info is replaced by BMS form info
- * @tc.type: FUNC
- */
-HWTEST_F(FmsFormCommonAdapterTest, GetFormInfoWithBundleInfo_002, TestSize.Level1)
-{
-    GTEST_LOG_(INFO) << "GetFormInfoWithBundleInfo_002 start";
-
-    Want want;
-    want.SetElementName("com.test.bundle", "MainAbility");
-    want.SetParam(Constants::PARAM_MODULE_NAME_KEY, std::string("entry"));
-    want.SetParam(Constants::PARAM_FORM_NAME_KEY, std::string("widget"));
-
-    FormInfo testFormInfo;
-    testFormInfo.name = "widget";
-    testFormInfo.abilityName = "MainAbility";
-    testFormInfo.moduleName = "entry";
-    testFormInfo.versionCode = 1;
-    testFormInfo.src = "storage_src";
-    std::vector<FormInfo> formInfos;
-    formInfos.push_back(testFormInfo);
-
-    FormInfo bmsFormInfo;
-    bmsFormInfo.name = "widget";
-    bmsFormInfo.abilityName = "MainAbility";
-    bmsFormInfo.moduleName = "entry";
-    bmsFormInfo.versionCode = 100;
-    bmsFormInfo.src = "bms_src";
-    std::vector<FormInfo> bmsFormInfos;
-    bmsFormInfos.push_back(bmsFormInfo);
-
-    BundleInfo bundleInfo;
-    bundleInfo.name = "com.test.bundle";
-    bundleInfo.versionCode = 100;
-
-    EXPECT_CALL(*MockFormInfoMgr::obj, GetFormsInfoByModule(_, _, _, _))
-        .WillOnce(DoAll(SetArgReferee<2>(formInfos), Return(ERR_OK)));
-    EXPECT_CALL(*MockIPCSkeleton::obj, GetCallingUid())
-        .WillOnce(Return(TEST_CALLING_UID));
-    EXPECT_CALL(*MockFormBmsHelper::obj, GetFormsInfoByModule(_, _, _))
-        .WillOnce(DoAll(SetArgReferee<2>(bmsFormInfos), Return(true)));
-
-    FormInfo formInfo;
-    auto result = FormCommonAdapter::GetInstance().GetFormInfo(want, bundleInfo, formInfo);
-    EXPECT_EQ(result, ERR_OK);
-    EXPECT_EQ(formInfo.src, std::string("bms_src"));
-
-    GTEST_LOG_(INFO) << "GetFormInfoWithBundleInfo_002 end";
-}
-
-/**
- * @tc.name: GetFormInfoWithBundleInfo_003
- * @tc.desc: Verify stale storage form info is kept when BMS query fails
- * @tc.type: FUNC
- */
-HWTEST_F(FmsFormCommonAdapterTest, GetFormInfoWithBundleInfo_003, TestSize.Level1)
-{
-    GTEST_LOG_(INFO) << "GetFormInfoWithBundleInfo_003 start";
-
-    Want want;
-    want.SetElementName("com.test.bundle", "MainAbility");
-    want.SetParam(Constants::PARAM_MODULE_NAME_KEY, std::string("entry"));
-    want.SetParam(Constants::PARAM_FORM_NAME_KEY, std::string("widget"));
-
-    FormInfo testFormInfo;
-    testFormInfo.name = "widget";
-    testFormInfo.abilityName = "MainAbility";
-    testFormInfo.moduleName = "entry";
-    testFormInfo.versionCode = 1;
-    testFormInfo.src = "storage_src";
-    std::vector<FormInfo> formInfos;
-    formInfos.push_back(testFormInfo);
-
-    BundleInfo bundleInfo;
-    bundleInfo.name = "com.test.bundle";
-    bundleInfo.versionCode = 100;
-
-    EXPECT_CALL(*MockFormInfoMgr::obj, GetFormsInfoByModule(_, _, _, _))
-        .WillOnce(DoAll(SetArgReferee<2>(formInfos), Return(ERR_OK)));
-    EXPECT_CALL(*MockIPCSkeleton::obj, GetCallingUid())
-        .WillOnce(Return(TEST_CALLING_UID));
-    EXPECT_CALL(*MockFormBmsHelper::obj, GetFormsInfoByModule(_, _, _))
-        .WillOnce(Return(false));
-
-    FormInfo formInfo;
-    auto result = FormCommonAdapter::GetInstance().GetFormInfo(want, bundleInfo, formInfo);
-    EXPECT_EQ(result, ERR_OK);
-    EXPECT_EQ(formInfo.src, std::string("storage_src"));
-
-    GTEST_LOG_(INFO) << "GetFormInfoWithBundleInfo_003 end";
-}
-
-/**
- * @tc.name: GetFormInfoWithBundleInfo_004
- * @tc.desc: Verify storage miss falls back to BMS form info
- * @tc.type: FUNC
- */
-HWTEST_F(FmsFormCommonAdapterTest, GetFormInfoWithBundleInfo_004, TestSize.Level1)
-{
-    GTEST_LOG_(INFO) << "GetFormInfoWithBundleInfo_004 start";
-
-    Want want;
-    want.SetElementName("com.test.bundle", "MainAbility");
-    want.SetParam(Constants::PARAM_MODULE_NAME_KEY, std::string("entry"));
-    want.SetParam(Constants::PARAM_FORM_NAME_KEY, std::string("widget"));
-
-    FormInfo bmsFormInfo;
-    bmsFormInfo.name = "widget";
-    bmsFormInfo.abilityName = "MainAbility";
-    bmsFormInfo.moduleName = "entry";
-    bmsFormInfo.versionCode = 100;
-    bmsFormInfo.src = "bms_src";
-    std::vector<FormInfo> bmsFormInfos;
-    bmsFormInfos.push_back(bmsFormInfo);
-
-    BundleInfo bundleInfo;
-    bundleInfo.name = "com.test.bundle";
-    bundleInfo.versionCode = 100;
-
-    EXPECT_CALL(*MockFormInfoMgr::obj, GetFormsInfoByModule(_, _, _, _))
-        .WillOnce(Return(ERR_APPEXECFWK_FORM_GET_BUNDLE_FAILED));
-    EXPECT_CALL(*MockIPCSkeleton::obj, GetCallingUid())
-        .WillOnce(Return(TEST_CALLING_UID));
-    EXPECT_CALL(*MockFormBmsHelper::obj, GetFormsInfoByModule(_, _, _))
-        .WillOnce(DoAll(SetArgReferee<2>(bmsFormInfos), Return(true)));
-
-    FormInfo formInfo;
-    auto result = FormCommonAdapter::GetInstance().GetFormInfo(want, bundleInfo, formInfo);
-    EXPECT_EQ(result, ERR_OK);
-    EXPECT_EQ(formInfo.src, std::string("bms_src"));
-
-    GTEST_LOG_(INFO) << "GetFormInfoWithBundleInfo_004 end";
-}
-
-/**
- * @tc.name: GetFormInfoWithBundleInfo_005
- * @tc.desc: Verify storage miss returns the storage error when BMS query also fails
- * @tc.type: FUNC
- */
-HWTEST_F(FmsFormCommonAdapterTest, GetFormInfoWithBundleInfo_005, TestSize.Level1)
-{
-    GTEST_LOG_(INFO) << "GetFormInfoWithBundleInfo_005 start";
-
-    Want want;
-    want.SetElementName("com.test.bundle", "MainAbility");
-    want.SetParam(Constants::PARAM_MODULE_NAME_KEY, std::string("entry"));
-    want.SetParam(Constants::PARAM_FORM_NAME_KEY, std::string("widget"));
-
-    BundleInfo bundleInfo;
-    bundleInfo.name = "com.test.bundle";
-    bundleInfo.versionCode = 100;
-
-    EXPECT_CALL(*MockFormInfoMgr::obj, GetFormsInfoByModule(_, _, _, _))
-        .WillOnce(Return(ERR_APPEXECFWK_FORM_GET_BUNDLE_FAILED));
-    EXPECT_CALL(*MockIPCSkeleton::obj, GetCallingUid())
-        .WillOnce(Return(TEST_CALLING_UID));
-    EXPECT_CALL(*MockFormBmsHelper::obj, GetFormsInfoByModule(_, _, _))
-        .WillOnce(Return(false));
-
-    FormInfo formInfo;
-    auto result = FormCommonAdapter::GetInstance().GetFormInfo(want, bundleInfo, formInfo);
-    EXPECT_EQ(result, ERR_APPEXECFWK_FORM_GET_BUNDLE_FAILED);
-
-    GTEST_LOG_(INFO) << "GetFormInfoWithBundleInfo_005 end";
-}
-
-/**
- * @tc.name: GetFormInfoWithBundleInfo_006
- * @tc.desc: Verify permission denial is returned without BMS query
- * @tc.type: FUNC
- */
-HWTEST_F(FmsFormCommonAdapterTest, GetFormInfoWithBundleInfo_006, TestSize.Level1)
-{
-    GTEST_LOG_(INFO) << "GetFormInfoWithBundleInfo_006 start";
-
-    Want want;
-    want.SetElementName("com.test.bundle", "MainAbility");
-    want.SetParam(Constants::PARAM_MODULE_NAME_KEY, std::string("entry"));
-    want.SetParam(Constants::PARAM_FORM_NAME_KEY, std::string("widget"));
-
-    BundleInfo bundleInfo;
-    bundleInfo.name = "com.test.bundle";
-    bundleInfo.versionCode = 100;
-
-    EXPECT_CALL(*MockFormInfoMgr::obj, GetFormsInfoByModule(_, _, _, _))
-        .WillOnce(Return(ERR_APPEXECFWK_FORM_PERMISSION_DENY_BUNDLE));
-    EXPECT_CALL(*MockIPCSkeleton::obj, GetCallingUid())
-        .WillOnce(Return(TEST_CALLING_UID));
-    EXPECT_CALL(*MockFormBmsHelper::obj, GetFormsInfoByModule(_, _, _))
-        .Times(0);
-
-    FormInfo formInfo;
-    auto result = FormCommonAdapter::GetInstance().GetFormInfo(want, bundleInfo, formInfo);
-    EXPECT_EQ(result, ERR_APPEXECFWK_FORM_PERMISSION_DENY_BUNDLE);
-
-    GTEST_LOG_(INFO) << "GetFormInfoWithBundleInfo_006 end";
-}
-
-/**
- * @tc.name: GetFormInfoWithBundleInfo_007
- * @tc.desc: Verify unmatched form returns NOT_SUPPORTED without BMS query
- * @tc.type: FUNC
- */
-HWTEST_F(FmsFormCommonAdapterTest, GetFormInfoWithBundleInfo_007, TestSize.Level1)
-{
-    GTEST_LOG_(INFO) << "GetFormInfoWithBundleInfo_007 start";
-
-    Want want;
-    want.SetElementName("com.test.bundle", "MainAbility");
-    want.SetParam(Constants::PARAM_MODULE_NAME_KEY, std::string("entry"));
-    want.SetParam(Constants::PARAM_FORM_NAME_KEY, std::string("widget"));
-
-    FormInfo testFormInfo;
-    testFormInfo.name = "other_widget"; // name mismatch
-    testFormInfo.abilityName = "MainAbility";
-    testFormInfo.moduleName = "entry";
-    std::vector<FormInfo> formInfos;
-    formInfos.push_back(testFormInfo);
-
-    BundleInfo bundleInfo;
-    bundleInfo.name = "com.test.bundle";
-    bundleInfo.versionCode = 100;
-
-    EXPECT_CALL(*MockFormInfoMgr::obj, GetFormsInfoByModule(_, _, _, _))
-        .WillOnce(DoAll(SetArgReferee<2>(formInfos), Return(ERR_OK)));
-    EXPECT_CALL(*MockIPCSkeleton::obj, GetCallingUid())
-        .WillOnce(Return(TEST_CALLING_UID));
-    EXPECT_CALL(*MockFormBmsHelper::obj, GetFormsInfoByModule(_, _, _))
-        .Times(0);
-
-    FormInfo formInfo;
-    auto result = FormCommonAdapter::GetInstance().GetFormInfo(want, bundleInfo, formInfo);
-    EXPECT_EQ(result, ERR_APPEXECFWK_FORM_NOT_SUPPORTED);
-
-    GTEST_LOG_(INFO) << "GetFormInfoWithBundleInfo_007 end";
 }
 
 // ========== Method 9: IsDimensionValid Tests ==========
