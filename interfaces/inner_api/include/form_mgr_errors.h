@@ -147,7 +147,7 @@ enum {
     ERR_APPEXECFWK_FORM_CD_REQUEST_TIMEOUT,
     ERR_APPEXECFWK_FORM_CD_INVALID_MSG_TYPE,
     // error code for APIs not supported on the emulator (external error 804)
-    ERR_APPEXECFWK_FORM_EMULATOR_NOT_SUPPORTED,
+    ERR_APPEXECFWK_FORM_EMULATOR_NOT_SUPPORTED,  // 2293873
 };
 
 // External Error Code

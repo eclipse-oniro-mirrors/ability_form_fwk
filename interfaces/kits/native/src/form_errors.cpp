@@ -391,10 +391,7 @@ static const std::unordered_map<int32_t, FormErrInfo> FORM_ERROR_CODES = {
     },
     {
         ERR_APPEXECFWK_FORM_EMULATOR_NOT_SUPPORTED,
-        {
-            ERR_FORM_EXTERNAL_EMULATOR_NOT_SUPPORTED,
-            "The capability is not supported on the emulator at this time."
-        }
+        { ERR_FORM_EXTERNAL_EMULATOR_NOT_SUPPORTED, "" }
     }
 };
 
