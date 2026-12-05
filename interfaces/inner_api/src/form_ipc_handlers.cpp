@@ -3101,6 +3101,38 @@ int32_t HandleOpenLiveFormPage(IFormMgr &svc, MessageParcel &data, MessageParcel
     }
     return result;
 }
+
+/**
+ * @brief Process the RequestDeleteForms IPC payload (notify-only, best-effort).
+ * @param request input parcel.
+ * @param response output parcel.
+ * @return Returns ERR_OK on success, others on failure.
+ */
+int32_t HandleRequestDeleteForms(IFormMgr &service, MessageParcel &request, MessageParcel &response)
+{
+    HILOG_INFO("[%{public}s]call", __FUNCTION__);
+    std::vector<int64_t> formIds;
+    if (!request.ReadInt64Vector(&formIds)) {
+        HILOG_ERROR("[%{public}s]read formIds failed", __FUNCTION__);
+        return ERR_APPEXECFWK_PARCEL_ERROR;
+    }
+    if (formIds.size() > Constants::MAX_FORM_IDS_SIZE) {
+        HILOG_ERROR("[%{public}s]formIds size %{public}zu exceeds limit %{public}d", __FUNCTION__,
+            formIds.size(), Constants::MAX_FORM_IDS_SIZE);
+        return ERR_APPEXECFWK_FORM_COMMON_CODE;
+    }
+    int32_t notifiedCount = 0;
+    int32_t retCode = service.RequestDeleteForms(formIds, notifiedCount);
+    if (!response.WriteInt32(retCode)) {
+        HILOG_ERROR("[%{public}s]write retCode failed", __FUNCTION__);
+        return ERR_APPEXECFWK_PARCEL_ERROR;
+    }
+    if (!response.WriteInt32(notifiedCount)) {
+        HILOG_ERROR("fail write notifiedCount");
+        return ERR_APPEXECFWK_PARCEL_ERROR;
+    }
+    return retCode;
+}
 } // namespace FormIpcHandlers
 } // namespace AppExecFwk
 } // namespace OHOS

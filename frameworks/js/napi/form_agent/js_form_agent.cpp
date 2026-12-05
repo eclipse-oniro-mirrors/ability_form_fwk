@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "fms_log_wrapper.h"
+#include "form_constants.h"
 #include "form_mgr_errors.h"
 #include "form_mgr.h"
 #include "form_histogram_utils.h"
@@ -226,6 +227,84 @@ napi_value JsFormAgent::OnRequestPublishForm(napi_env env, size_t argc, napi_val
 napi_value JsFormAgent::GetAvailableFormHostServices(napi_env env, napi_callback_info info)
 {
     GET_CB_INFO_AND_CALL(env, info, JsFormAgent, OnGetAvailableFormHostServices);
+}
+
+napi_value JsFormAgent::RequestDeleteForms(napi_env env, napi_callback_info info)
+{
+    GET_CB_INFO_AND_CALL(env, info, JsFormAgent, OnRequestDeleteForms);
+}
+
+bool JsFormAgent::ParseRequestDeleteFormsParams(napi_env env, size_t argc, napi_value* argv,
+    std::vector<int64_t> &formIdList)
+{
+    if (env == nullptr || argc < ARGS_SIZE_ONE || argc > ARGS_SIZE_TWO) {
+        HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
+        NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "1 or 2");
+        return false;
+    }
+    bool isArray = false;
+    napi_is_array(env, argv[PARAM_INDEX_ZERO], &isArray);
+    if (!isArray) {
+        HILOG_ERROR("[%{public}s]formIds is not array", __FUNCTION__);
+        NapiFormUtil::ThrowParamTypeError(env, "formIds", "Array<string>");
+        return false;
+    }
+    uint32_t arrayLength = 0;
+    napi_get_array_length(env, argv[PARAM_INDEX_ZERO], &arrayLength);
+    if (arrayLength == 0) {
+        HILOG_ERROR("[%{public}s]formIds is empty", __FUNCTION__);
+        NapiFormUtil::ThrowParamError(env, "The formIds is empty.");
+        return false;
+    }
+    for (uint32_t i = 0; i < arrayLength; i++) {
+        napi_value element = nullptr;
+        napi_get_element(env, argv[PARAM_INDEX_ZERO], i, &element);
+        std::string formIdStr;
+        int64_t parsedFormId = 0;
+        if (!ConvertFromJsValue(env, element, formIdStr) || formIdStr.empty() ||
+            !ConvertStringToInt64(formIdStr, parsedFormId)) {
+            HILOG_ERROR("[%{public}s]parse formId failed, index %{public}u", __FUNCTION__, i);
+            NapiFormUtil::ThrowParamTypeError(env, "formIds", "Array<string>");
+            return false;
+        }
+        formIdList.push_back(parsedFormId);
+    }
+    return true;
+}
+
+napi_value JsFormAgent::OnRequestDeleteForms(napi_env env, size_t argc, napi_value* argv)
+{
+    FormHistogramUtils::ReportHistogramBoolean("Form.Agent.requestDeleteForms", HISTOGRAM_BOOLEAN_SAMPLE);
+    HILOG_INFO("[%{public}s]call", __FUNCTION__);
+    std::vector<int64_t> formIdList;
+    if (!ParseRequestDeleteFormsParams(env, argc, argv, formIdList)) {
+        return CreateJsUndefined(env);
+    }
+
+    auto apiResult = std::make_shared<int32_t>();
+    auto successCount = std::make_shared<int32_t>();
+    NapiAsyncTask::ExecuteCallback execute = [formIdList, ret = apiResult, count = successCount]() {
+        *ret = FormMgr::GetInstance().RequestDeleteForms(formIdList, *count);
+        if (*ret != ERR_OK) {
+            HILOG_ERROR("fail RequestDeleteForms, errCode %{public}d", *ret);
+        }
+    };
+
+    NapiAsyncTask::CompleteCallback complete =
+        [ret = apiResult, count = successCount](napi_env env, NapiAsyncTask &task, int32_t status) {
+        if (*ret != ERR_OK) {
+            task.Reject(env, NapiFormUtil::CreateErrorByInternalErrorCode(env, *ret));
+            return;
+        }
+        napi_value jsResult = nullptr;
+        napi_create_uint32(env, static_cast<uint32_t>(*count), &jsResult);
+        task.ResolveWithNoError(env, jsResult);
+    };
+    napi_value lastParam = (argc <= ARGS_SIZE_ONE) ? nullptr : argv[PARAM_INDEX_ONE];
+    napi_value result = nullptr;
+    NapiAsyncTask::ScheduleWithDefaultQos("JsFormAgent::OnRequestDeleteForms",
+        env, CreateAsyncTaskWithLastParam(env, lastParam, std::move(execute), std::move(complete), &result));
+    return result;
 }
 
 napi_value JsFormAgent::RequestPublishFormCrossDevice(napi_env env, napi_callback_info info)

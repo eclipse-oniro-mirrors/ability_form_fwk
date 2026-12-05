@@ -96,6 +96,14 @@ public:
     int DeleteInvalidForms(const std::vector<int64_t> &formIds,
         const sptr<IRemoteObject> &callerToken, int32_t &numFormsDeleted);
 
+    /**
+     * @brief Ask the caller-added forms to remove themselves (notify-only, best-effort).
+     * @param formIds Indicates the id list of the target forms to remove.
+     * @param successCount Outputs how many forms were notified successfully.
+     * @return Returns ERR_OK on success, others on failure.
+     */
+    int RequestDeleteForms(const std::vector<int64_t> &formIds, int32_t &successCount);
+
     int ReleaseRenderer(int64_t formId, const std::string &compId);
 
     int32_t EnableForms(const std::string &bundleName, const int32_t userId, const bool enable);

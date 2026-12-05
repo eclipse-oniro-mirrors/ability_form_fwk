@@ -1315,6 +1315,17 @@ public:
         return ERR_OK;
     }
 
+    /**
+     * @brief Notify the forms added by the caller to delete themselves (system API, best-effort).
+     * @param formIds Indicates the id list of the target forms.
+     * @param successCount Outputs how many forms were notified successfully.
+     * @return Returns ERR_OK on success, others on failure.
+     */
+    virtual int32_t RequestDeleteForms(const std::vector<int64_t> &formIds, int32_t &successCount)
+    {
+        return ERR_OK;
+    }
+
     enum class Message {
         // ipc id 1-1000 for kit
         // ipc id 1001-2000 for DMS
@@ -1458,6 +1469,7 @@ public:
         FORM_MGR_OPEN_FORM_MANAGE_PAGE,
         FORM_MGR_OPEN_FORM_EDIT_SECOND_PAGE,
         FORM_MGR_OPEN_LIVE_FORM_PAGE,
+        FORM_MGR_REQUEST_DELETE_FORMS,
     };
 };
 }  // namespace AppExecFwk

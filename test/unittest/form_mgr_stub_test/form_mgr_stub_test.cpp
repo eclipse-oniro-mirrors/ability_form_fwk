@@ -84,6 +84,20 @@ public:
     }
 };
 
+// Counts RequestDeleteForms calls and captures the ids so tests can check the parcel round-trip.
+class FormMgrStubRequestDeleteFormsTestTarget : public MockFormMgrService {
+public:
+    int32_t deleteCallCount = 0;
+    std::vector<int64_t> lastSeenFormIds;
+    int32_t RequestDeleteForms(const std::vector<int64_t> &formIds, int32_t &successCount) override
+    {
+        deleteCallCount++;
+        lastSeenFormIds = formIds;
+        successCount = static_cast<int32_t>(formIds.size());
+        return ERR_OK;
+    }
+};
+
 // Allow-all checker stub so unit tests bypass production fail-closed IPC denials.
 class AllowAllChecker : public IStubAccessChecker {
 public:
@@ -4709,5 +4723,77 @@ HWTEST_F(FormMgrStubTest, FormMgrStubTest_OnRemoteRequestDenyShapeReplyBool_001,
     EXPECT_FALSE(visible);
     EXPECT_EQ(denyChecker->calls, 1u);
     GTEST_LOG_(INFO) << "FormMgrStubTest_OnRemoteRequestDenyShapeReplyBool_001 ends";
+}
+
+/**
+ * @tc.number: FormMgrStubTest_RequestDeleteForms_001
+ * @tc.name: Verify OnRemoteRequest dispatches FORM_MGR_REQUEST_DELETE_FORMS.
+ * @tc.desc: test that the code dispatches to HandleRequestDeleteForms, the formIds
+ *           are read from the parcel, and the reply carries result plus successCount.
+ */
+HWTEST_F(FormMgrStubTest, FormMgrStubTest_RequestDeleteForms_001, TestSize.Level1) {
+    GTEST_LOG_(INFO) << "FormMgrStubTest_RequestDeleteForms_001 starts";
+    auto stub = new (std::nothrow) FormMgrStubRequestDeleteFormsTestTarget();
+    ASSERT_TRUE(stub != nullptr);
+    const std::vector<int64_t> formIds = {1, 2};
+    constexpr uint32_t code = static_cast<uint32_t>(IFormMgr::Message::FORM_MGR_REQUEST_DELETE_FORMS);
+    MessageParcel data;
+    MessageParcel reply;
+    MessageOption option{MessageOption::TF_SYNC};
+    data.WriteInterfaceToken(MockFormMgrService::GetDescriptor());
+    data.WriteInt64Vector(formIds);
+    auto result = stub->OnRemoteRequest(code, data, reply, option);
+    EXPECT_EQ(result, ERR_OK);
+    EXPECT_EQ(stub->deleteCallCount, 1);
+    EXPECT_EQ(stub->lastSeenFormIds, formIds);
+    // The reply is laid out as: service result first, successCount second.
+    int32_t svcRet = 0;
+    ASSERT_TRUE(reply.ReadInt32(svcRet));
+    EXPECT_EQ(svcRet, ERR_OK);
+    int32_t notifiedCount = 0;
+    ASSERT_TRUE(reply.ReadInt32(notifiedCount));
+    EXPECT_EQ(notifiedCount, 2);
+    GTEST_LOG_(INFO) << "FormMgrStubTest_RequestDeleteForms_001 ends";
+}
+
+/**
+ * @tc.number: FormMgrStubTest_RequestDeleteForms_002
+ * @tc.desc: Verify HandleRequestDeleteForms with a truncated parcel missing formIds.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FormMgrStubTest, FormMgrStubTest_RequestDeleteForms_002, TestSize.Level1) {
+    GTEST_LOG_(INFO) << "FormMgrStubTest_RequestDeleteForms_002 starts";
+    auto stub = new (std::nothrow) FormMgrStubRequestDeleteFormsTestTarget();
+    ASSERT_TRUE(stub != nullptr);
+    MessageParcel data;
+    MessageParcel reply;
+    // A truncated vector header: the count says two elements but the payload is
+    // missing, so ReadInt64Vector fails inside the handler (an empty parcel would
+    // legitimately read back an empty vector).
+    ASSERT_TRUE(data.WriteInt32(2));
+    auto handlerRet = FormIpcHandlers::HandleRequestDeleteForms(*stub, data, reply);
+    EXPECT_EQ(handlerRet, ERR_APPEXECFWK_PARCEL_ERROR);
+    EXPECT_EQ(stub->deleteCallCount, 0);
+    GTEST_LOG_(INFO) << "FormMgrStubTest_RequestDeleteForms_002 ends";
+}
+
+/**
+ * @tc.number: FormMgrStubTest_RequestDeleteForms_003
+ * @tc.desc: Verify HandleRequestDeleteForms rejects a formIds vector exceeding
+ *           MAX_FORM_IDS_SIZE without invoking the service.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FormMgrStubTest, FormMgrStubTest_RequestDeleteForms_003, TestSize.Level1) {
+    GTEST_LOG_(INFO) << "FormMgrStubTest_RequestDeleteForms_003 starts";
+    auto stub = new (std::nothrow) FormMgrStubRequestDeleteFormsTestTarget();
+    ASSERT_TRUE(stub != nullptr);
+    MessageParcel data;
+    MessageParcel reply;
+    const std::vector<int64_t> formIds(Constants::MAX_FORM_IDS_SIZE + 1, 1);
+    data.WriteInt64Vector(formIds);
+    auto handlerRet = FormIpcHandlers::HandleRequestDeleteForms(*stub, data, reply);
+    EXPECT_EQ(handlerRet, ERR_APPEXECFWK_FORM_COMMON_CODE);
+    EXPECT_EQ(stub->deleteCallCount, 0);
+    GTEST_LOG_(INFO) << "FormMgrStubTest_RequestDeleteForms_003 ends";
 }
 }

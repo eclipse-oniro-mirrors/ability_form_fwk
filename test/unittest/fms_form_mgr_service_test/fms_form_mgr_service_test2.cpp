@@ -2161,3 +2161,47 @@ HWTEST_F(FmsFormMgrServiceTest2, FormMgrService_OpenLiveFormPage_0002, TestSize.
     GTEST_LOG_(INFO) << "FormMgrService_OpenLiveFormPage_0002 end";
 }
 }
+
+/**
+ * @tc.number: FormMgrService_RequestDeleteForms_0001
+ * @tc.name: test RequestDeleteForms function.
+ * @tc.desc: Verify that RequestDeleteForms propagates the adapter facade error code
+ *           (permission gate removed; system-app identity is the only caller check).
+ */
+HWTEST_F(FmsFormMgrServiceTest2, FormMgrService_RequestDeleteForms_0001, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "FormMgrService_RequestDeleteForms_0001 start";
+    FormMgrService formMgrService;
+    std::vector<int64_t> formIds = {1};
+    int32_t successCount = 0;
+    MockIsSACall(false);
+    MockIsSystemAppByFullTokenID(true);
+    MockRequestDeleteForms(ERR_APPEXECFWK_FORM_GET_BMS_FAILED, 0);
+    ErrCode facadeRet = formMgrService.RequestDeleteForms(formIds, successCount);
+    EXPECT_EQ(facadeRet, ERR_APPEXECFWK_FORM_GET_BMS_FAILED);
+    EXPECT_EQ(successCount, 0);
+    MockRequestDeleteForms(ERR_OK, 0);
+    GTEST_LOG_(INFO) << "FormMgrService_RequestDeleteForms_0001 end";
+}
+
+/**
+ * @tc.number: FormMgrService_RequestDeleteForms_0002
+ * @tc.name: test RequestDeleteForms function.
+ * @tc.desc: Verify that RequestDeleteForms delegates to the adapter facade and returns
+ *           ERR_OK with the facade-provided successCount when the caller passes all checks.
+ */
+HWTEST_F(FmsFormMgrServiceTest2, FormMgrService_RequestDeleteForms_0002, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "FormMgrService_RequestDeleteForms_0002 start";
+    FormMgrService formMgrService;
+    std::vector<int64_t> formIds = {1, 2};
+    int32_t successCount = 0;
+    MockIsSACall(false);
+    MockIsSystemAppByFullTokenID(true);
+    MockRequestDeleteForms(ERR_OK, 2);
+    ErrCode delegateRet = formMgrService.RequestDeleteForms(formIds, successCount);
+    EXPECT_EQ(delegateRet, ERR_OK);
+    EXPECT_EQ(successCount, 2);
+    GTEST_LOG_(INFO) << "FormMgrService_RequestDeleteForms_0002 end";
+}
+

@@ -3983,4 +3983,100 @@ HWTEST_F(FormMgrProxyTest, FormMgrProxyTest_UpdateFormsWithReminderAgent_003, Te
     GTEST_LOG_(INFO) << "FormMgrProxyTest_UpdateFormsWithReminderAgent_003 ends";
 }
 
+/**
+ * @tc.number: FormMgrProxyTest_RequestDeleteForms_001
+ * @tc.name: Verify RequestDeleteForms rejects an oversized formIds vector.
+ * @tc.desc: test that formIds exceeding MAX_FORM_IDS_SIZE fails with
+ *           ERR_APPEXECFWK_FORM_COMMON_CODE (16501000) before any IPC is sent.
+ */
+HWTEST_F(FormMgrProxyTest, FormMgrProxyTest_RequestDeleteForms_001, TestSize.Level1) {
+    GTEST_LOG_(INFO) << "FormMgrProxyTest_RequestDeleteForms_001 starts";
+    std::vector<int64_t> formIds(Constants::MAX_FORM_IDS_SIZE + 1, 1);
+    int32_t successCount = -1;
+    EXPECT_EQ(formMgrProxy->RequestDeleteForms(formIds, successCount),
+        ERR_APPEXECFWK_FORM_COMMON_CODE);
+    GTEST_LOG_(INFO) << "FormMgrProxyTest_RequestDeleteForms_001 ends";
+}
+
+/**
+ * @tc.number: FormMgrProxyTest_RequestDeleteForms_002
+ * @tc.name: Verify RequestDeleteForms success round-trip.
+ * @tc.desc: test that an ERR_OK reply is returned together with the successCount
+ *           read from the reply, and the formIds survive the outgoing parcel.
+ */
+HWTEST_F(FormMgrProxyTest, FormMgrProxyTest_RequestDeleteForms_002, TestSize.Level1) {
+    GTEST_LOG_(INFO) << "FormMgrProxyTest_RequestDeleteForms_002 starts";
+    std::vector<int64_t> formIds = {1, 2};
+    int32_t successCount = -1;
+    std::vector<int64_t> capturedIds;
+    // The reply is authored by hand so the proxy's parcel write / reply read path is
+    // exercised without depending on any stub dispatch-table checker state.
+    sptr<MockIRemoteObject> remote = new (std::nothrow) MockIRemoteObject();
+    ASSERT_NE(remote, nullptr);
+    EXPECT_CALL(*remote, SendRequest(_, _, _, _))
+        .Times(1)
+        .WillOnce(DoAll(testing::Invoke([&capturedIds](uint32_t code, MessageParcel &data,
+            MessageParcel &reply, MessageOption &option) -> int {
+            data.ReadInterfaceToken();
+            data.ReadInt64Vector(&capturedIds);
+            reply.WriteInt32(ERR_OK);
+            reply.WriteInt32(2);
+            return NO_ERROR;
+        }), Return(NO_ERROR)));
+    sptr<FormMgrProxy> proxy = new (std::nothrow) FormMgrProxy(remote);
+    ASSERT_NE(proxy, nullptr);
+    auto result = proxy->RequestDeleteForms(formIds, successCount);
+    EXPECT_EQ(result, ERR_OK);
+    EXPECT_EQ(successCount, 2);
+    EXPECT_EQ(capturedIds, formIds);
+    GTEST_LOG_(INFO) << "FormMgrProxyTest_RequestDeleteForms_002 ends";
+}
+
+/**
+ * @tc.number: FormMgrProxyTest_RequestDeleteForms_003
+ * @tc.name: Verify RequestDeleteForms propagates a non-OK reply result.
+ * @tc.desc: test that the reply's leading error code is surfaced unchanged to callers.
+ */
+HWTEST_F(FormMgrProxyTest, FormMgrProxyTest_RequestDeleteForms_003, TestSize.Level1) {
+    GTEST_LOG_(INFO) << "FormMgrProxyTest_RequestDeleteForms_003 starts";
+    std::vector<int64_t> formIds = {1};
+    int32_t successCount = -1;
+    sptr<MockIRemoteObject> remote = new (std::nothrow) MockIRemoteObject();
+    ASSERT_NE(remote, nullptr);
+    EXPECT_CALL(*remote, SendRequest(_, _, _, _))
+        .Times(1)
+        .WillOnce(DoAll(testing::Invoke([](uint32_t code, MessageParcel &data, MessageParcel &reply,
+            MessageOption &option) -> int {
+            reply.WriteInt32(ERR_APPEXECFWK_FORM_NOT_EXIST_ID);
+            return NO_ERROR;
+        }), Return(NO_ERROR)));
+    sptr<FormMgrProxy> proxy = new (std::nothrow) FormMgrProxy(remote);
+    ASSERT_NE(proxy, nullptr);
+    auto result = proxy->RequestDeleteForms(formIds, successCount);
+    EXPECT_EQ(result, ERR_APPEXECFWK_FORM_NOT_EXIST_ID);
+    GTEST_LOG_(INFO) << "FormMgrProxyTest_RequestDeleteForms_003 ends";
+}
+
+/**
+ * @tc.number: FormMgrProxyTest_RequestDeleteForms_004
+ * @tc.name: Verify RequestDeleteForms returns SEND_FMS_MSG when SendTransactCmd fails.
+ * @tc.desc: test that an IPC send failure maps to ERR_APPEXECFWK_FORM_SEND_FMS_MSG.
+ */
+HWTEST_F(FormMgrProxyTest, FormMgrProxyTest_RequestDeleteForms_004, TestSize.Level1) {
+    GTEST_LOG_(INFO) << "FormMgrProxyTest_RequestDeleteForms_004 starts";
+    // A proxy whose backing MockIRemoteObject always fails the SendRequest call
+    sptr<MockIRemoteObject> deadRemote = new (std::nothrow) MockIRemoteObject();
+    ASSERT_NE(deadRemote, nullptr);
+    EXPECT_CALL(*deadRemote, SendRequest(_, _, _, _))
+        .Times(1)
+        .WillOnce(Return(ERR_APPEXECFWK_FORM_SEND_FMS_MSG));
+    sptr<FormMgrProxy> deadProxy = new (std::nothrow) FormMgrProxy(deadRemote);
+    ASSERT_NE(deadProxy, nullptr);
+    std::vector<int64_t> formIds = {1};
+    int32_t successCount = -1;
+    auto result = deadProxy->RequestDeleteForms(formIds, successCount);
+    EXPECT_EQ(result, ERR_APPEXECFWK_FORM_SEND_FMS_MSG);
+    GTEST_LOG_(INFO) << "FormMgrProxyTest_RequestDeleteForms_004 ends";
+}
+
 }

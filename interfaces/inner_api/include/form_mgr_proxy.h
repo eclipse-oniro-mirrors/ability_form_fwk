@@ -275,6 +275,14 @@ public:
                                    int32_t &numFormsDeleted) override;
 
     /**
+     * @brief Notify the forms added by the caller to delete themselves (notify-only, best-effort).
+     * @param formIds Indicates the id list of the target forms.
+     * @param successCount Outputs how many forms were notified successfully.
+     * @return Returns ERR_OK on success, others on failure.
+     */
+    int32_t RequestDeleteForms(const std::vector<int64_t> &formIds, int32_t &successCount) override;
+
+    /**
      * @brief Acquire form state info by passing a set of parameters (using Want) to the form provider.
      * @param want Indicates a set of parameters to be transparently passed to the form provider.
      * @param callerToken Caller ability token.

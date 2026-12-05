@@ -6061,4 +6061,74 @@ HWTEST_F(FormMgrTest, FormMgrTest_NotifyDeathCallbacks_001, TestSize.Level1)
     GTEST_LOG_(INFO) << "FormMgrTest_NotifyDeathCallbacks_001 ends";
 }
 
+/**
+ * @tc.name: FormMgrTest_RequestDeleteForms_001
+ * @tc.desc: Verify RequestDeleteForms delegates an oversized formIds list to the
+ *           proxy and surfaces the proxy result unchanged.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FormMgrTest, FormMgrTest_RequestDeleteForms_001, TestSize.Level1) {
+    GTEST_LOG_(INFO) << "FormMgrTest_RequestDeleteForms_001 starts";
+    // The kit layer no longer pre-checks the size cap: the list is forwarded to
+    // the proxy, which rejects it. The injected proxy stands in for that check.
+    std::vector<int64_t> formIds(Constants::MAX_FORM_IDS_SIZE + 1, FORM_ID);
+    int32_t successCount = -1;
+    EXPECT_CALL(*mockProxy, RequestDeleteForms(_, _))
+        .Times(1)
+        .WillOnce(Return(ERR_APPEXECFWK_FORM_COMMON_CODE));
+    auto result = FormMgr::GetInstance().RequestDeleteForms(formIds, successCount);
+    EXPECT_EQ(result, ERR_APPEXECFWK_FORM_COMMON_CODE);
+    EXPECT_EQ(successCount, -1);
+    GTEST_LOG_(INFO) << "FormMgrTest_RequestDeleteForms_001 ends";
+}
+
+/**
+ * @tc.name: FormMgrTest_RequestDeleteForms_002
+ * @tc.desc: Verify RequestDeleteForms fails with ERR_APPEXECFWK_FORM_GET_FMS_FAILED
+ *           when the form manager service cannot be connected.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FormMgrTest, FormMgrTest_RequestDeleteForms_002, TestSize.Level1) {
+    GTEST_LOG_(INFO) << "FormMgrTest_RequestDeleteForms_002 starts";
+    // Drop the injected proxy first, otherwise Connect() short-circuits via
+    // IsRemoteProxyValid() and never consults the substituted samgr.
+    FormMgr::GetInstance().SetFormMgrService(nullptr);
+    sptr<MockSystemAbilityManager> mockSamgr = new (std::nothrow) MockSystemAbilityManager();
+    ASSERT_NE(mockSamgr, nullptr);
+    sptr<ISystemAbilityManager> backupSamgr = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
+    SystemAbilityManagerClient::GetInstance().systemAbilityManager_ = mockSamgr;
+    // weakGetSystemAbility_ set -> GetSystemAbility returns nullptr -> Connect fails.
+    std::shared_ptr<bool> dummyVal = std::make_shared<bool>(true);
+    mockSamgr->weakGetSystemAbility_ = dummyVal;
+
+    std::vector<int64_t> formIds = {FORM_ID};
+    int32_t successCount = -1;
+    auto result = FormMgr::GetInstance().RequestDeleteForms(formIds, successCount);
+    EXPECT_EQ(result, ERR_APPEXECFWK_FORM_GET_FMS_FAILED);
+    EXPECT_EQ(successCount, -1);
+
+    // Restore samgr so later tests keep the default manager.
+    SystemAbilityManagerClient::GetInstance().systemAbilityManager_ = backupSamgr;
+    GTEST_LOG_(INFO) << "FormMgrTest_RequestDeleteForms_002 ends";
+}
+
+/**
+ * @tc.name: FormMgrTest_RequestDeleteForms_003
+ * @tc.desc: Verify RequestDeleteForms delegates to the proxy and propagates its
+ *           result and successCount on the success path.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FormMgrTest, FormMgrTest_RequestDeleteForms_003, TestSize.Level1) {
+    GTEST_LOG_(INFO) << "FormMgrTest_RequestDeleteForms_003 starts";
+    std::vector<int64_t> formIds = {FORM_ID, FORM_ID + 1};
+    int32_t successCount = -1;
+    EXPECT_CALL(*mockProxy, RequestDeleteForms(formIds, _))
+        .Times(1)
+        .WillOnce(DoAll(SetArgReferee<1>(2), Return(ERR_OK)));
+    auto result = FormMgr::GetInstance().RequestDeleteForms(formIds, successCount);
+    EXPECT_EQ(result, ERR_OK);
+    EXPECT_EQ(successCount, 2);
+    GTEST_LOG_(INFO) << "FormMgrTest_RequestDeleteForms_003 ends";
+}
+
 } // namespace

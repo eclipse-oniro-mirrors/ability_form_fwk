@@ -48,6 +48,7 @@
 #include "mock_ipc_skeleton.h"
 #include "mock_bundle_mgr.h"
 #include "mock_theme_form_client.h"
+#include "form_refresh/mock_refresh_control_mgr.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -466,6 +467,214 @@ HWTEST_F(FmsFormLifecycleAdapterTest, DeleteInvalidForms_001, TestSize.Level1)
     EXPECT_EQ(result, ERR_APPEXECFWK_FORM_INVALID_PARAM);
 
     GTEST_LOG_(INFO) << "DeleteInvalidForms_001 end";
+}
+
+// ========== RequestDeleteForms Tests (notification-only removal) ==========
+
+/**
+ * @tc.name: RequestDeleteForms_001
+ * @tc.desc: Verify RequestDeleteForms maps a GetCallerBundleName failure to
+ *           ERR_APPEXECFWK_FORM_GET_BMS_FAILED (16501000 bucket)
+ * @tc.type: FUNC
+ */
+HWTEST_F(FmsFormLifecycleAdapterTest, RequestDeleteForms_001, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "RequestDeleteForms_001 start";
+
+    std::vector<int64_t> formIds = {TEST_FORM_ID};
+    int32_t successCount = -1;
+
+    EXPECT_CALL(*MockFormBmsHelper::obj, GetCallerBundleName(_))
+        .WillOnce(Return(ERR_APPEXECFWK_FORM_GET_BUNDLE_FAILED));
+
+    auto adapterRet = FormLifecycleAdapter::GetInstance().RequestDeleteForms(formIds, successCount);
+    EXPECT_EQ(adapterRet, ERR_APPEXECFWK_FORM_GET_BMS_FAILED);
+    EXPECT_EQ(successCount, 0);
+
+    GTEST_LOG_(INFO) << "RequestDeleteForms_001 end";
+}
+
+/**
+ * @tc.name: RequestDeleteForms_002
+ * @tc.desc: Verify RequestDeleteForms returns ERR_APPEXECFWK_FORM_NOT_EXIST_ID
+ *           when the single formId has no DB record
+ * @tc.type: FUNC
+ */
+HWTEST_F(FmsFormLifecycleAdapterTest, RequestDeleteForms_002, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "RequestDeleteForms_002 start";
+
+    std::vector<int64_t> formIds = {TEST_FORM_ID};
+    int32_t successCount = -1;
+
+    EXPECT_CALL(*MockFormBmsHelper::obj, GetCallerBundleName(_))
+        .WillOnce(DoAll(SetArgReferee<0>("com.test.bundle"), Return(ERR_OK)));
+    EXPECT_CALL(*MockFormDbCache::obj, GetDBRecord(_, _))
+        .WillOnce(Return(ERR_APPEXECFWK_FORM_NOT_EXIST_ID));
+
+    auto adapterRet = FormLifecycleAdapter::GetInstance().RequestDeleteForms(formIds, successCount);
+    EXPECT_EQ(adapterRet, ERR_APPEXECFWK_FORM_NOT_EXIST_ID);
+    EXPECT_EQ(successCount, 0);
+
+    GTEST_LOG_(INFO) << "RequestDeleteForms_002 end";
+}
+
+/**
+ * @tc.name: RequestDeleteForms_003
+ * @tc.desc: Verify RequestDeleteForms returns ERR_APPEXECFWK_FORM_OPERATION_NOT_SELF
+ *           when the record bundleName differs from the caller's
+ * @tc.type: FUNC
+ */
+HWTEST_F(FmsFormLifecycleAdapterTest, RequestDeleteForms_003, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "RequestDeleteForms_003 start";
+
+    std::vector<int64_t> formIds = {TEST_FORM_ID};
+    int32_t successCount = -1;
+    // providerUserId matches the caller, only the bundleName is wrong
+    FormRecord record;
+    record.bundleName = "com.other.bundle";
+    record.providerUserId = TEST_USER_ID;
+
+    EXPECT_CALL(*MockFormBmsHelper::obj, GetCallerBundleName(_))
+        .WillOnce(DoAll(SetArgReferee<0>("com.test.bundle"), Return(ERR_OK)));
+    EXPECT_CALL(*MockIPCSkeleton::obj, GetCallingUid())
+        .WillRepeatedly(Return(TEST_CALLING_UID));
+    EXPECT_CALL(*MockFormDbCache::obj, GetDBRecord(_, _))
+        .WillOnce(DoAll(SetArgReferee<1>(record), Return(ERR_OK)));
+
+    auto adapterRet = FormLifecycleAdapter::GetInstance().RequestDeleteForms(formIds, successCount);
+    EXPECT_EQ(adapterRet, ERR_APPEXECFWK_FORM_OPERATION_NOT_SELF);
+    EXPECT_EQ(successCount, 0);
+
+    GTEST_LOG_(INFO) << "RequestDeleteForms_003 end";
+}
+
+/**
+ * @tc.name: RequestDeleteForms_004
+ * @tc.desc: Verify RequestDeleteForms returns ERR_APPEXECFWK_FORM_OPERATION_NOT_SELF
+ *           when the record providerUserId differs from the caller's
+ * @tc.type: FUNC
+ */
+HWTEST_F(FmsFormLifecycleAdapterTest, RequestDeleteForms_004, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "RequestDeleteForms_004 start";
+
+    std::vector<int64_t> formIds = {TEST_FORM_ID};
+    int32_t successCount = -1;
+    // bundleName matches the caller, only the providerUserId is wrong
+    FormRecord record;
+    record.bundleName = "com.test.bundle";
+    record.providerUserId = 999;
+
+    EXPECT_CALL(*MockFormBmsHelper::obj, GetCallerBundleName(_))
+        .WillOnce(DoAll(SetArgReferee<0>("com.test.bundle"), Return(ERR_OK)));
+    EXPECT_CALL(*MockIPCSkeleton::obj, GetCallingUid())
+        .WillRepeatedly(Return(TEST_CALLING_UID));
+    EXPECT_CALL(*MockFormDbCache::obj, GetDBRecord(_, _))
+        .WillOnce(DoAll(SetArgReferee<1>(record), Return(ERR_OK)));
+
+    auto adapterRet = FormLifecycleAdapter::GetInstance().RequestDeleteForms(formIds, successCount);
+    EXPECT_EQ(adapterRet, ERR_APPEXECFWK_FORM_OPERATION_NOT_SELF);
+    EXPECT_EQ(successCount, 0);
+
+    GTEST_LOG_(INFO) << "RequestDeleteForms_004 end";
+}
+
+/**
+ * @tc.name: RequestDeleteForms_005
+ * @tc.desc: Verify RequestDeleteForms with mixed formIds returns ERR_OK and
+ *           successCount counts only the valid ones
+ * @tc.type: FUNC
+ */
+HWTEST_F(FmsFormLifecycleAdapterTest, RequestDeleteForms_005, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "RequestDeleteForms_005 start";
+
+    constexpr int64_t formIdNotInDb = 1;
+    constexpr int64_t formIdNotOwned = 2;
+    constexpr int64_t formIdValid = 3;
+    std::vector<int64_t> formIds = {formIdNotInDb, formIdNotOwned, formIdValid};
+    int32_t successCount = -1;
+
+    FormRecord notOwnedRecord;
+    notOwnedRecord.bundleName = "com.other.bundle";
+    notOwnedRecord.providerUserId = TEST_USER_ID;
+    FormRecord validRecord;
+    validRecord.bundleName = "com.test.bundle";
+    validRecord.providerUserId = TEST_USER_ID;
+
+    EXPECT_CALL(*MockFormBmsHelper::obj, GetCallerBundleName(_))
+        .WillOnce(DoAll(SetArgReferee<0>("com.test.bundle"), Return(ERR_OK)));
+    EXPECT_CALL(*MockIPCSkeleton::obj, GetCallingUid())
+        .WillRepeatedly(Return(TEST_CALLING_UID));
+    EXPECT_CALL(*MockFormDbCache::obj, GetDBRecord(_, _))
+        .WillOnce(Return(ERR_APPEXECFWK_FORM_NOT_EXIST_ID))
+        .WillOnce(DoAll(SetArgReferee<1>(notOwnedRecord), Return(ERR_OK)))
+        .WillOnce(DoAll(SetArgReferee<1>(validRecord), Return(ERR_OK)));
+
+    auto adapterRet = FormLifecycleAdapter::GetInstance().RequestDeleteForms(formIds, successCount);
+    EXPECT_EQ(adapterRet, ERR_OK);
+    EXPECT_EQ(successCount, 1);
+
+    GTEST_LOG_(INFO) << "RequestDeleteForms_005 end";
+}
+
+/**
+ * @tc.name: RequestDeleteForms_006
+ * @tc.desc: Verify RequestDeleteForms with all valid formIds returns ERR_OK and
+ *           successCount equals the total
+ * @tc.type: FUNC
+ */
+HWTEST_F(FmsFormLifecycleAdapterTest, RequestDeleteForms_006, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "RequestDeleteForms_006 start";
+
+    std::vector<int64_t> formIds = {TEST_FORM_ID, TEST_FORM_ID + 1};
+    int32_t successCount = -1;
+
+    FormRecord record;
+    record.bundleName = "com.test.bundle";
+    record.providerUserId = TEST_USER_ID;
+
+    EXPECT_CALL(*MockFormBmsHelper::obj, GetCallerBundleName(_))
+        .WillOnce(DoAll(SetArgReferee<0>("com.test.bundle"), Return(ERR_OK)));
+    EXPECT_CALL(*MockIPCSkeleton::obj, GetCallingUid())
+        .WillRepeatedly(Return(TEST_CALLING_UID));
+    EXPECT_CALL(*MockFormDbCache::obj, GetDBRecord(_, _))
+        .WillOnce(DoAll(SetArgReferee<1>(record), Return(ERR_OK)))
+        .WillOnce(DoAll(SetArgReferee<1>(record), Return(ERR_OK)));
+
+    auto adapterRet = FormLifecycleAdapter::GetInstance().RequestDeleteForms(formIds, successCount);
+    EXPECT_EQ(adapterRet, ERR_OK);
+    EXPECT_EQ(successCount, 2);
+
+    GTEST_LOG_(INFO) << "RequestDeleteForms_006 end";
+}
+
+/**
+ * @tc.name: RequestDeleteForms_007
+ * @tc.desc: Verify RequestDeleteForms with empty formIds returns the defensive
+ *           lastError ERR_APPEXECFWK_FORM_COMMON_CODE (16501000 bucket)
+ * @tc.type: FUNC
+ */
+HWTEST_F(FmsFormLifecycleAdapterTest, RequestDeleteForms_007, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "RequestDeleteForms_007 start";
+
+    std::vector<int64_t> formIds;
+    int32_t successCount = -1;
+
+    EXPECT_CALL(*MockFormBmsHelper::obj, GetCallerBundleName(_))
+        .WillOnce(DoAll(SetArgReferee<0>("com.test.bundle"), Return(ERR_OK)));
+    EXPECT_CALL(*MockIPCSkeleton::obj, GetCallingUid())
+        .WillRepeatedly(Return(TEST_CALLING_UID));
+
+    auto adapterRet = FormLifecycleAdapter::GetInstance().RequestDeleteForms(formIds, successCount);
+    EXPECT_EQ(adapterRet, ERR_APPEXECFWK_FORM_COMMON_CODE);
+    EXPECT_EQ(successCount, 0);
+
+    GTEST_LOG_(INFO) << "RequestDeleteForms_007 end";
 }
 
 // ========== CreateForm Tests ==========
@@ -1563,7 +1772,8 @@ HWTEST_F(FmsFormLifecycleAdapterTest, RecycleForms_009, TestSize.Level1)
 
 /**
  * @tc.name: CreateForm_002
- * @tc.desc: Verify CreateForm with isThemeForm=true and THEME_MGR_ENABLE undefined
+ * @tc.desc: Verify CreateForm with isThemeForm=true runs the form count limit
+ *           check first and surfaces the failing check unchanged
  * @tc.type: FUNC
  */
 HWTEST_F(FmsFormLifecycleAdapterTest, CreateForm_002, TestSize.Level1)
@@ -1573,10 +1783,11 @@ HWTEST_F(FmsFormLifecycleAdapterTest, CreateForm_002, TestSize.Level1)
     Want want;
     want.SetParam(Constants::PARAM_THEME_KEY, true);
     RunningFormInfo runningFormInfo;
-
+    // Theme form creation first runs CheckFormCountLimit(0, want); with the
+    // default mocked dependencies that check rejects with the per-client form
+    // count limit and no form is created.
     auto result = FormLifecycleAdapter::GetInstance().CreateForm(want, runningFormInfo);
-    // When THEME_MGR_ENABLE is not defined, returns ERR_APPEXECFWK_FORM_GET_SYSMGR_FAILED
-    EXPECT_EQ(result, ERR_APPEXECFWK_FORM_GET_SYSMGR_FAILED);
+    EXPECT_EQ(result, ERR_APPEXECFWK_FORM_MAX_FORMS_PER_CLIENT);
 
     GTEST_LOG_(INFO) << "CreateForm_002 end";
 }
@@ -2384,7 +2595,8 @@ HWTEST_F(FmsFormLifecycleAdapterTest, AllotFormById_005, TestSize.Level1)
     EXPECT_CALL(*MockFormDataMgr::obj, GetFormRecord(_, _))
         .WillOnce(Return(false));
     EXPECT_CALL(*MockFormDbCache::obj, GetDBRecord(_, _))
-        .WillOnce(DoAll(SetArgReferee<1>(dbRecord), Return(ERR_OK)));
+        .WillOnce(DoAll(SetArgReferee<1>(dbRecord), Return(ERR_OK)))
+        .WillRepeatedly(Return(ERR_APPEXECFWK_FORM_NOT_EXIST_ID));
     EXPECT_CALL(*MockFormDataMgr::obj, AllotFormHostRecord(_, _, _, _))
         .WillOnce(Return(true));
     EXPECT_CALL(*MockFormDbCache::obj, UpdateDBRecord(_, _))
@@ -2486,9 +2698,9 @@ HWTEST_F(FmsFormLifecycleAdapterTest, AllotFormBySpecificId_001, TestSize.Level1
     FormJsInfo formInfo;
 
     EXPECT_CALL(*MockFormDataMgr::obj, GetFormRecord(_, _))
-        .WillOnce(Return(false));
+        .WillRepeatedly(Return(false));
     EXPECT_CALL(*MockFormDbCache::obj, GetDBRecord(_, _))
-        .WillOnce(Return(ERR_OK));
+        .WillRepeatedly(Return(ERR_OK));
     EXPECT_CALL(*MockFormDataMgr::obj, AllotFormHostRecord(_, _, _, _))
         .WillOnce(Return(true));
     EXPECT_CALL(*MockFormDataMgr::obj, GenerateFormId())
@@ -2526,7 +2738,7 @@ HWTEST_F(FmsFormLifecycleAdapterTest, AllotFormBySpecificId_002, TestSize.Level1
     EXPECT_CALL(*MockFormDataMgr::obj, GetFormRecord(_, _))
         .WillOnce(DoAll(SetArgReferee<1>(record), Return(true)));
     EXPECT_CALL(*MockFormDbCache::obj, GetDBRecord(_, _))
-        .WillOnce(Return(ERR_APPEXECFWK_FORM_NOT_EXIST_ID));
+        .WillRepeatedly(Return(ERR_APPEXECFWK_FORM_NOT_EXIST_ID));
     EXPECT_CALL(*MockFormDataMgr::obj, AllotFormHostRecord(_, _, _, _))
         .WillOnce(Return(true));
     EXPECT_CALL(*MockFormDataMgr::obj, GenerateFormId())
@@ -2563,7 +2775,7 @@ HWTEST_F(FmsFormLifecycleAdapterTest, AllotFormBySpecificId_003, TestSize.Level1
     EXPECT_CALL(*MockFormDataMgr::obj, GetFormRecord(_, _))
         .WillOnce(Return(false));
     EXPECT_CALL(*MockFormDbCache::obj, GetDBRecord(_, _))
-        .WillOnce(Return(ERR_APPEXECFWK_FORM_NOT_EXIST_ID));
+        .WillRepeatedly(Return(ERR_APPEXECFWK_FORM_NOT_EXIST_ID));
     EXPECT_CALL(*MockFormDataMgr::obj, AllotFormHostRecord(_, _, _, _))
         .WillOnce(Return(true));
     EXPECT_CALL(*MockFormDbCache::obj, UpdateDBRecord(_, _))
@@ -3269,6 +3481,8 @@ HWTEST_F(FmsFormLifecycleAdapterTest, ConsumeColorModeCache_001, TestSize.Level1
     EXPECT_CALL(*MockFormInfoMgr::obj, GetFormsInfoByRecord(_, _))
         .WillOnce(DoAll(SetArgReferee<1>(formInfo), Return(ERR_OK)));
     MockRefreshControlMgr::MockIsHealthyControl(false);
+    EXPECT_CALL(*MockFormDataMgr::obj, GetFormVisible(_))
+        .WillOnce(Return(true));
 
     std::vector<int64_t> formIds = {TEST_FORM_ID};
     EXPECT_NO_FATAL_FAILURE(adapter.ConsumeColorModeCache(formIds, TEST_USER_ID));

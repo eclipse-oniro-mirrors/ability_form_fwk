@@ -49,6 +49,7 @@ public:
         const sptr<IRemoteObject> &callerToken));
     MOCK_METHOD3(DeleteInvalidForms, int(const std::vector<int64_t> &formIds, const sptr<IRemoteObject> &callerToken,
         int32_t &numFormsDeleted));
+    MOCK_METHOD2(RequestDeleteForms, int32_t(const std::vector<int64_t> &formIds, int32_t &successCount));
     MOCK_METHOD3(NotifyFormsEnableUpdate, int(const std::vector<int64_t> &formIds, bool isProtected,
         const sptr<IRemoteObject> &callerToken));
     MOCK_METHOD1(GetAllFormsInfo, int(std::vector<FormInfo> &formInfos));

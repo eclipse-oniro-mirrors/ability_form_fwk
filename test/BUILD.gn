@@ -76,6 +76,7 @@ group("unittest") {
     "unittest/fms_form_serial_queue_test:unittest",
     "unittest/fms_form_set_next_refresh_test:unittest",
     "unittest/fms_form_surface_info_test:unittest",
+    "unittest/fms_form_lifecycle_adapter_test:unittest",
     "unittest/fms_form_sys_event_receiver_test:unittest",
     "unittest/fms_form_systemload_listener_test:unittest",
     "unittest/fms_form_timer_mgr_new_test:unittest",
@@ -129,6 +130,7 @@ group("unittest") {
     "unittest/form_record_filter_test:unittest",
     "unittest/fms_form_hisysevent_wrapper_test:unittest",
     "unittest/form_agent_napi_test:unittest",
+    "unittest/form_mgr_proxy_request_delete_forms_test:unittest",
     "unittest/fms_json_util_form_test:unittest",
   ]
 

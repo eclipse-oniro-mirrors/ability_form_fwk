@@ -41,7 +41,7 @@ ErrCode FormPublishAdapter::QueryPublishFormToHost(Want &wantToHost, int32_t use
     return ERR_OK;
 }
 
-ErrCode FormPublishAdapter::CheckPublishForm(Want &want, bool needCheckFormPermission)
+ErrCode FormPublishAdapter::CheckPublishForm(Want &want, bool needCheckFormPermission, int32_t userId)
 {
     return ERR_OK;
 }
@@ -69,6 +69,17 @@ ErrCode FormPublishAdapter::RequestPublishFormCommon(Want &want, int32_t userId,
 ErrCode FormPublishAdapter::RequestPublishFormCrossUser(Want &want, int32_t userId, int64_t &formId)
 {
     return ERR_OK;
+}
+
+ErrCode FormPublishAdapter::RequestPublishFormCrossDevice(Want &want, int32_t userId, int64_t &formId,
+    std::unique_ptr<FormProviderData> &formProviderData)
+{
+    return ERR_OK;
+}
+
+bool FormPublishAdapter::IsActionAllowToPublish(const std::string &action)
+{
+    return false;
 }
 }  // namespace AppExecFwk
 }  // namespace OHOS
