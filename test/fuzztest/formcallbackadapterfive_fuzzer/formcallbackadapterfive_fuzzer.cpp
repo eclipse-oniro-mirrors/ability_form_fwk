@@ -20,8 +20,6 @@
 #include <cstdint>
 #include <fuzzer/FuzzedDataProvider.h>
 #include "ffrt.h"
-#include "fuzz_stub.h"
-#include "fuzz_rdb_stub.h"
 
 #define private public
 #define protected public

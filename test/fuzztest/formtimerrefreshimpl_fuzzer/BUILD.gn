@@ -24,7 +24,6 @@ ohos_fuzztest("FormTimerRefreshImplFuzzTest") {
   fuzz_config_file = "${form_fwk_path}/test/fuzztest/formtimerrefreshimpl_fuzzer"
 
   include_dirs = [
-    "${form_fwk_path}/test/fuzztest/common/include",
     "${form_fwk_path}/interfaces/kits/native/include",
     "${form_fwk_path}/services/include",
   ]
@@ -36,6 +35,8 @@ ohos_fuzztest("FormTimerRefreshImplFuzzTest") {
   ]
 
   sources = [
+    "${form_fwk_path}/test/fuzztest/common/fuzz_rdb_stub.cpp",
+    "${form_fwk_path}/test/fuzztest/common/fuzz_stub.cpp",
     "formtimerrefreshimpl_fuzzer.cpp"
   ]
 

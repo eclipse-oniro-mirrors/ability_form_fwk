@@ -36,8 +36,6 @@
 #include "securec.h"
 #include "ffrt.h"
 
-#include "fuzz_stub.h"
-
 using namespace OHOS::AppExecFwk;
 using namespace OHOS::AppExecFwk::FormRender;
 

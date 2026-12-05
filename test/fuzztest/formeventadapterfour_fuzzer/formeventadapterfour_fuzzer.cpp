@@ -36,8 +36,6 @@
 #include "form_host/form_host_record.h"
 #include "want.h"
 #include "ffrt.h"
-#include "fuzz_stub.h"
-#include "fuzz_rdb_stub.h"
 
 using namespace OHOS::AppExecFwk;
 using Want = OHOS::AAFwk::Want;

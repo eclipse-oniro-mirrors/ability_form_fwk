@@ -28,8 +28,6 @@
 #undef private
 #undef protected
 
-#include "fuzz_stub.h"
-
 using namespace OHOS::AppExecFwk;
 
 namespace OHOS {

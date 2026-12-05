@@ -13,16 +13,15 @@
  * limitations under the License.
  */
 
-#ifndef FORM_FWK_FUZZ_RDB_STUB_H
-#define FORM_FWK_FUZZ_RDB_STUB_H
-
 #include "rdb_helper.h"
 
-// Avoid opening a real rdb store: its background thread races static teardown at exit (UAF).
-// Include this header only in fuzzers that would otherwise trigger RdbHelper::GetRdbStore.
+// Strong (non-inline) definition that preempts the shared-library symbol so the
+// fuzzer never opens a real rdb store (its background thread races static
+// teardown at exit -> UAF). Add fuzz_rdb_stub.cpp to sources only in fuzzers
+// whose code path reaches RdbHelper::GetRdbStore.
 namespace OHOS {
 namespace NativeRdb {
-inline std::shared_ptr<RdbStore> RdbHelper::GetRdbStore(
+std::shared_ptr<RdbStore> RdbHelper::GetRdbStore(
     const RdbStoreConfig &config, int version, RdbOpenCallback &openCallback, int &errCode)
 {
     errCode = E_ERROR;
@@ -30,5 +29,3 @@ inline std::shared_ptr<RdbStore> RdbHelper::GetRdbStore(
 }
 } // namespace NativeRdb
 } // namespace OHOS
-
-#endif // FORM_FWK_FUZZ_RDB_STUB_H

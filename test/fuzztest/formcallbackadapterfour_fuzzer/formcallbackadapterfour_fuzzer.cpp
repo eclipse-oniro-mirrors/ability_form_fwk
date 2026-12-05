@@ -38,8 +38,6 @@
 #include "want.h"
 #include "ffrt.h"
 
-#include "fuzz_stub.h"
-
 using namespace OHOS::AppExecFwk;
 using Want = OHOS::AAFwk::Want;
 

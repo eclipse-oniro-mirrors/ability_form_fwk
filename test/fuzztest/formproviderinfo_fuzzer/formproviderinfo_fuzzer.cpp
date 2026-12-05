@@ -25,8 +25,6 @@
 #include "form_provider_info.h"
 #include "securec.h"
 
-#include "fuzz_stub.h"
-
 // Sanitize fuzz bytes to pure ASCII so json::dump() doesn't abort on invalid UTF-8.
 std::string GenerateSafeString(FuzzedDataProvider *fdp)
 {

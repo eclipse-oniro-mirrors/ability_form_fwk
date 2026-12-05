@@ -24,7 +24,6 @@ ohos_fuzztest("FormManagerFuzzTest") {
   fuzz_config_file = "${form_fwk_path}/test/fuzztest/formmanager_fuzzer"
 
   include_dirs = [ "${form_fwk_path}/services/include" ]
-    "${form_fwk_path}/test/fuzztest/common/include",
   cflags = [
     "-g",
     "-O0",
@@ -32,6 +31,7 @@ ohos_fuzztest("FormManagerFuzzTest") {
     "-fno-omit-frame-pointer",
   ]
   sources = [ "formmanager_fuzzer.cpp" ]
+    "${form_fwk_path}/test/fuzztest/common/fuzz_stub.cpp",
 
   defines = []
   defines += [ "MEM_MGR_ENABLE" ]

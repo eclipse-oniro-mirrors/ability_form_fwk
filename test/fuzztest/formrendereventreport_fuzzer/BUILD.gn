@@ -25,7 +25,6 @@ ohos_fuzztest("FormRenderEventReportFuzzTest") {
       "${form_fwk_path}/test/fuzztest/formrendereventreport_fuzzer"
 
   include_dirs = [
-    "${form_fwk_path}/test/fuzztest/common/include",
     "${form_fwk_path}/interfaces/kits/native/include",
     "${form_fwk_path}/services/include",
     "${form_fwk_path}/services/form_render_service/include",
@@ -37,6 +36,7 @@ ohos_fuzztest("FormRenderEventReportFuzzTest") {
     "-fno-omit-frame-pointer",
   ]
   sources = [ "formrendereventreport_fuzzer.cpp" ]
+    "${form_fwk_path}/test/fuzztest/common/fuzz_stub.cpp",
 
   deps = [
     "${form_fwk_path}:libfms_internal_static",

@@ -33,8 +33,6 @@
 #include "form_constants.h"
 #include "insight_intent/insight_intent_execute_param.h"
 #include "want.h"
-#include "fuzz_stub.h"
-#include "fuzz_rdb_stub.h"
 
 using namespace OHOS::AppExecFwk;
 using Want = OHOS::AAFwk::Want;

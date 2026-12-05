@@ -24,7 +24,6 @@ ohos_fuzztest("FormRenderStatusTaskMgrFuzzTest") {
   fuzz_config_file = "${form_fwk_path}/test/fuzztest/formrenderstatustaskmgr_fuzzer"
 
   include_dirs = [
-    "${form_fwk_path}/test/fuzztest/common/include",
     "${form_fwk_path}/interfaces/kits/native/include",
     "${form_fwk_path}/interfaces/inner_api/include",
     "${form_fwk_path}/services/include",
@@ -38,6 +37,7 @@ ohos_fuzztest("FormRenderStatusTaskMgrFuzzTest") {
     "-fno-omit-frame-pointer",
   ]
   sources = [
+    "${form_fwk_path}/test/fuzztest/common/fuzz_stub.cpp",
     "${form_fwk_path}/services/form_render_service/src/status_mgr_center/form_render_status.cpp",
     "${form_fwk_path}/services/form_render_service/src/status_mgr_center/form_render_status_mgr.cpp",
     "${form_fwk_path}/services/form_render_service/src/status_mgr_center/form_render_status_table.cpp",

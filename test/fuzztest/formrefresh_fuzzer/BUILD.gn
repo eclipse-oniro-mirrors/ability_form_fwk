@@ -25,7 +25,6 @@ ohos_fuzztest("formrefreshFuzzTest") {
       "${form_fwk_path}/test/fuzztest/formrefresh_fuzzer"
 
   include_dirs = [
-    "${form_fwk_path}/test/fuzztest/common/include",
     "${form_fwk_path}/interfaces/kits/native/include",
     "${form_fwk_path}/services/src/form_refresh/check_mgr",
     "${form_fwk_path}/services/src/form_refresh/refresh_impl",
@@ -52,6 +51,8 @@ ohos_fuzztest("formrefreshFuzzTest") {
   ]
 
   sources = [
+    "${form_fwk_path}/test/fuzztest/common/fuzz_rdb_stub.cpp",
+    "${form_fwk_path}/test/fuzztest/common/fuzz_stub.cpp",
     "${form_fwk_path}/services/common/src/util/form_status_print.cpp",
     "${form_fwk_path}/services/common/src/queue/form_base_serial_queue.cpp",
     "${form_fwk_path}/services/common/src/queue/form_singleton_queue_base.cpp",

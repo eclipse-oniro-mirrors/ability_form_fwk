@@ -24,7 +24,6 @@ ohos_fuzztest("FormRenderServiceMgrThreeFuzzTest") {
   fuzz_config_file = "${form_fwk_path}/test/fuzztest/formrenderservicemgrthree_fuzzer"
 
   include_dirs = [
-    "${form_fwk_path}/test/fuzztest/common/include",
     "${form_fwk_path}/interfaces/kits/native/include",
     "${form_fwk_path}/interfaces/inner_api/include",
     "${form_fwk_path}/services/form_render_service/include",
@@ -37,6 +36,7 @@ ohos_fuzztest("FormRenderServiceMgrThreeFuzzTest") {
     "-fno-omit-frame-pointer",
   ]
   sources = [
+    "${form_fwk_path}/test/fuzztest/common/fuzz_stub.cpp",
     "formrenderservicemgrthree_fuzzer.cpp"
   ]
 

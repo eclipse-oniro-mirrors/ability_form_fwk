@@ -39,8 +39,6 @@
 #include "data_center/form_info/form_item_info.h"
 #include "ffrt.h"
 
-#include "fuzz_stub.h"
-
 using namespace OHOS::AppExecFwk;
 using Want = OHOS::AAFwk::Want;
 

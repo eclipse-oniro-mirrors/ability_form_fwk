@@ -26,13 +26,6 @@
 #include "want.h"
 #include "ffrt.h"
 
-// Interpose ffrt queue submit so the task posted by OnReceiveEvent
-// (FormDataAdapter::UpdateFormByCondition) is never executed. Without interpose
-// the dispatched refresh task would touch FormDataMgr/FormRefreshMgr and spawn
-// async render/provider connections that outlive the fuzz process, racing with
-// static teardown at exit (heap-use-after-free). The stub drops the task safely.
-#include "fuzz_stub.h"
-
 #define private public
 #define protected public
 #include "form_observer/account_common_event_observer.h"

@@ -32,8 +32,6 @@
 #include "ffrt.h"
 #include "inner_event.h"
 
-#include "fuzz_stub.h"
-
 using namespace OHOS::AppExecFwk;
 
 namespace OHOS {

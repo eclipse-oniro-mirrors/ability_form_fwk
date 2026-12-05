@@ -25,7 +25,6 @@ ohos_fuzztest("FormSyseventReceiverFuzzTest") {
       "${form_fwk_path}/test/fuzztest/formsyseventreceiver_fuzzer"
 
   include_dirs = [
-    "${form_fwk_path}/test/fuzztest/common/include",
     "${form_fwk_path}/interfaces/kits/native/include",
     "${form_fwk_path}/services/include",
   ]
@@ -36,6 +35,8 @@ ohos_fuzztest("FormSyseventReceiverFuzzTest") {
     "-fno-omit-frame-pointer",
   ]
   sources = [ "formsyseventreceiver_fuzzer.cpp" ]
+    "${form_fwk_path}/test/fuzztest/common/fuzz_rdb_stub.cpp",
+    "${form_fwk_path}/test/fuzztest/common/fuzz_stub.cpp",
 
   deps = [
     "${form_fwk_path}:libfms_internal_static",

@@ -26,9 +26,6 @@
 #include "ffrt.h"
 #include "rdb_helper.h"
 
-#include "fuzz_stub.h"
-#include "fuzz_rdb_stub.h"
-
 #undef private
 #undef protected
 

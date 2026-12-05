@@ -23,7 +23,6 @@ ohos_fuzztest("FormDataAdapterSixFuzzTest") {
   fuzz_config_file = "${form_fwk_path}/test/fuzztest/formdataadaptersix_fuzzer"
 
   include_dirs = [
-    "${form_fwk_path}/test/fuzztest/common/include",
     "${form_fwk_path}/interfaces/kits/native/include",
     "${form_fwk_path}/interfaces/inner_api/include",
     "${form_fwk_path}/services/include",
@@ -36,6 +35,8 @@ ohos_fuzztest("FormDataAdapterSixFuzzTest") {
     "-fno-omit-frame-pointer",
   ]
   sources = [
+    "${form_fwk_path}/test/fuzztest/common/fuzz_rdb_stub.cpp",
+    "${form_fwk_path}/test/fuzztest/common/fuzz_stub.cpp",
     "formdataadaptersix_fuzzer.cpp",
   ]
 

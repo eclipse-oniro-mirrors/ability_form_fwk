@@ -24,7 +24,6 @@ ohos_fuzztest("FormHostCallerFuzzTest") {
   fuzz_config_file = "${form_fwk_path}/test/fuzztest/formhostcaller_fuzzer"
 
   include_dirs = [
-    "${form_fwk_path}/test/fuzztest/common/include",
     "${form_fwk_path}/interfaces/kits/native/include",
     "${form_fwk_path}/services/include",
   ]
@@ -35,6 +34,7 @@ ohos_fuzztest("FormHostCallerFuzzTest") {
     "-fno-omit-frame-pointer",
   ]
   sources = [ "formhostcaller_fuzzer.cpp" ]
+    "${form_fwk_path}/test/fuzztest/common/fuzz_stub.cpp",
 
   deps = [
     "${form_fwk_path}:libfms_internal_static",

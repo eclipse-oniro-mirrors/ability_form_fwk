@@ -31,9 +31,6 @@
 #undef private
 #undef protected
 
-#include "fuzz_stub.h"
-#include "fuzz_rdb_stub.h"
-
 using namespace OHOS::AppExecFwk;
 
 namespace OHOS {

@@ -24,7 +24,6 @@ ohos_fuzztest("JsonUtilFormFuzzTest") {
   fuzz_config_file = "${form_fwk_path}/test/fuzztest/jsonutilform_fuzzer"
 
   include_dirs = [
-    "${form_fwk_path}/test/fuzztest/common/include",
     "${form_fwk_path}/common/include",
     "${form_fwk_path}/interfaces/kits/native/include",
     "${form_fwk_path}/interfaces/inner_api/include",
@@ -37,6 +36,7 @@ ohos_fuzztest("JsonUtilFormFuzzTest") {
     "-fno-omit-frame-pointer",
   ]
   sources = [ "jsonutilform_fuzzer.cpp" ]
+    "${form_fwk_path}/test/fuzztest/common/fuzz_stub.cpp",
 
   deps = [
     "${form_fwk_path}:libfms_internal_static",

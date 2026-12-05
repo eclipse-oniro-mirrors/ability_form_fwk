@@ -30,8 +30,6 @@
 #include "securec.h"
 #include "ffrt.h"
 
-#include "fuzz_stub.h"
-
 // Interpose to bail out early and avoid IPC stub threads racing with destruction.
 namespace OHOS::AppExecFwk {
 sptr<AAFwk::IAbilityManager> FormAmsHelper::GetAbilityManager()

@@ -25,7 +25,6 @@ ohos_fuzztest("facrconnectionTwoFuzzTest") {
       "${form_fwk_path}/test/fuzztest/facrconnectionTwo_fuzzer"
 
   include_dirs = [
-    "${form_fwk_path}/test/fuzztest/common/include",
     "${form_fwk_path}/interfaces/kits/native/include",
     "${form_fwk_path}/services/form_render_service/include",
     "${form_fwk_path}/services/include",
@@ -38,6 +37,7 @@ ohos_fuzztest("facrconnectionTwoFuzzTest") {
   ]
 
   sources = [
+    "${form_fwk_path}/test/fuzztest/common/fuzz_stub.cpp",
     "facrconnectionTwo_fuzzer.cpp",
   ]
 

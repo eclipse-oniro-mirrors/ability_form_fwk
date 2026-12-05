@@ -33,9 +33,6 @@
 #include "rdb_helper.h"
 #include "ffrt.h"
 
-#include "fuzz_stub.h"
-#include "fuzz_rdb_stub.h"
-
 using namespace OHOS::AppExecFwk;
 
 namespace OHOS {
