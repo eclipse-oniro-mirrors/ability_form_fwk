@@ -25,6 +25,7 @@ ohos_fuzztest("FormFreeInstallOperatorFuzzTest") {
       "${form_fwk_path}/test/fuzztest/formfreeinstalloperator_fuzzer"
 
   include_dirs = [
+    "${form_fwk_path}/test/fuzztest/common/include",
     "${form_fwk_path}/interfaces/kits/native/include",
     "${form_fwk_path}/services/include",
   ]

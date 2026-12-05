@@ -24,6 +24,7 @@ ohos_fuzztest("FormInfoHelperFuzzTest") {
   fuzz_config_file = "${form_fwk_path}/test/fuzztest/forminfohelper_fuzzer"
 
   include_dirs = [
+    "${form_fwk_path}/test/fuzztest/common/include",
     "${form_fwk_path}/interfaces/kits/native/include",
     "${form_fwk_path}/services/include",
   ]
@@ -58,6 +59,7 @@ ohos_fuzztest("FormInfoHelperFuzzTest") {
     "hilog:libhilog",
     "ipc:ipc_core",
     "safwk:system_ability_fwk",
+    "relational_store:native_rdb",
     "samgr:samgr_proxy",
   ]
 }

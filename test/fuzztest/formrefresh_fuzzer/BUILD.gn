@@ -25,6 +25,7 @@ ohos_fuzztest("formrefreshFuzzTest") {
       "${form_fwk_path}/test/fuzztest/formrefresh_fuzzer"
 
   include_dirs = [
+    "${form_fwk_path}/test/fuzztest/common/include",
     "${form_fwk_path}/interfaces/kits/native/include",
     "${form_fwk_path}/services/src/form_refresh/check_mgr",
     "${form_fwk_path}/services/src/form_refresh/refresh_impl",
@@ -96,6 +97,7 @@ ohos_fuzztest("formrefreshFuzzTest") {
     "os_account:os_account_innerkits",
     "libxml2:libxml2",
     "safwk:system_ability_fwk",
+    "relational_store:native_rdb",
     "samgr:samgr_proxy",
   ]
 }

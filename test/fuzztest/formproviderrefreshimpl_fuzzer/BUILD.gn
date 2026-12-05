@@ -24,6 +24,7 @@ ohos_fuzztest("FormProviderRefreshImplFuzzTest") {
   fuzz_config_file = "${form_fwk_path}/test/fuzztest/formproviderrefreshimpl_fuzzer"
 
   include_dirs = [
+    "${form_fwk_path}/test/fuzztest/common/include",
     "${form_fwk_path}/interfaces/kits/native/include",
     "${form_fwk_path}/interfaces/inner_api/include",
     "${form_fwk_path}/services/include",
@@ -69,6 +70,7 @@ ohos_fuzztest("FormProviderRefreshImplFuzzTest") {
     "kv_store:distributeddata_inner",
     "libxml2:libxml2",
     "safwk:system_ability_fwk",
+    "relational_store:native_rdb",
     "samgr:samgr_proxy",
   ]
 }

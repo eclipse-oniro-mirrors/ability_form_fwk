@@ -24,6 +24,7 @@ ohos_fuzztest("GetErrorMsgFuzzTest") {
   fuzz_config_file = "${form_fwk_path}/test/fuzztest/geterrormsg_fuzzer"
 
   include_dirs = [ "${form_fwk_path}/services/include" ]
+    "${form_fwk_path}/test/fuzztest/common/include",
   cflags = [
     "-g",
     "-O0",

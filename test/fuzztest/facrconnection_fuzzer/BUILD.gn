@@ -25,6 +25,7 @@ ohos_fuzztest("facrconnectionFuzzTest") {
       "${form_fwk_path}/test/fuzztest/facrconnection_fuzzer"
 
   include_dirs = [
+    "${form_fwk_path}/test/fuzztest/common/include",
     "${form_fwk_path}/interfaces/kits/native/include",
     "${form_fwk_path}/services/form_render_service/include",
     "${form_fwk_path}/services/include",

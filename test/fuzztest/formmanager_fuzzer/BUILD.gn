@@ -24,6 +24,7 @@ ohos_fuzztest("FormManagerFuzzTest") {
   fuzz_config_file = "${form_fwk_path}/test/fuzztest/formmanager_fuzzer"
 
   include_dirs = [ "${form_fwk_path}/services/include" ]
+    "${form_fwk_path}/test/fuzztest/common/include",
   cflags = [
     "-g",
     "-O0",

@@ -23,6 +23,7 @@ ohos_fuzztest("FormEventAdapterFourFuzzTest") {
   fuzz_config_file = "${form_fwk_path}/test/fuzztest/formeventadapterfour_fuzzer"
 
   include_dirs = [
+    "${form_fwk_path}/test/fuzztest/common/include",
     "${form_fwk_path}/interfaces/kits/native/include",
     "${form_fwk_path}/interfaces/inner_api/include",
     "${form_fwk_path}/services/include",
@@ -70,6 +71,7 @@ ohos_fuzztest("FormEventAdapterFourFuzzTest") {
     "ipc:ipc_core",
     "libxml2:libxml2",
     "safwk:system_ability_fwk",
+    "relational_store:native_rdb",
     "samgr:samgr_proxy",
     "openssl:libcrypto_shared",
     "data_share:datashare_common",

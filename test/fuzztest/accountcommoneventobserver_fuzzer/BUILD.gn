@@ -24,6 +24,7 @@ ohos_fuzztest("AccountCommonEventObserverFuzzTest") {
   fuzz_config_file = "${form_fwk_path}/test/fuzztest/accountcommoneventobserver_fuzzer"
 
   include_dirs = [
+    "${form_fwk_path}/test/fuzztest/common/include",
     "${form_fwk_path}/interfaces/kits/native/include",
     "${form_fwk_path}/interfaces/inner_api/include",
     "${form_fwk_path}/services/include",

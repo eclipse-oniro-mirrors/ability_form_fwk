@@ -24,6 +24,7 @@ ohos_fuzztest("FormProxyRegistryFuzzTest") {
   fuzz_config_file = "${form_fwk_path}/test/fuzztest/formproxyregistry_fuzzer"
 
   include_dirs = [
+    "${form_fwk_path}/test/fuzztest/common/include",
     "${form_fwk_path}/services/include",
     "${form_fwk_path}/services/common/include",
     "${form_fwk_path}/interfaces/inner_api/include",
