@@ -24,8 +24,6 @@
 #include <unordered_map>
 #include <vector>
 
-#include "rdb_helper.h"
-
 #define private public
 #define protected public
 #include "form_mgr/form_common_adapter.h"

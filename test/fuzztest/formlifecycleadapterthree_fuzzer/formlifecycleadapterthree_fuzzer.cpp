@@ -25,7 +25,25 @@
 #include <fuzzer/FuzzedDataProvider.h>
 #include "ffrt.h"
 
-#include "rdb_helper.h"
+#define private public
+#define protected public
+#include "form_mgr/form_lifecycle_adapter.h"
+#include "data_center/form_data_mgr.h"
+#include "data_center/database/form_db_cache.h"
+#include "data_center/database/form_db_info.h"
+#undef private
+#undef protected
+
+#include "configuration.h"
+#include "form_constants.h"
+#include "form_constants_util.h"
+#include "data_center/form_info/form_item_info.h"
+#include "data_center/form_record/form_record.h"
+#include "form_js_info.h"
+#include "form_supply_stub.h"
+#include "running_form_info.h"
+#include "want.h"
+#include "want_params.h"
 
 using namespace OHOS::AppExecFwk;
 using Want = OHOS::AAFwk::Want;

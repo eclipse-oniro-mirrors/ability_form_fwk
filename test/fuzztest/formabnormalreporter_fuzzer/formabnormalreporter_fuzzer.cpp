@@ -30,7 +30,6 @@
 #include "feature/form_check/form_abnormal_reporter.h"
 #include "form_event_report_define.h"
 #include "ffrt.h"
-#include "rdb_helper.h"
 #undef private
 #undef protected
 

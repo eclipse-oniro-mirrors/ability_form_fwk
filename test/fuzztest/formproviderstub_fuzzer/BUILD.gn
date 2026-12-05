@@ -30,9 +30,10 @@ ohos_fuzztest("FormProviderStubFuzzTest") {
     "-Wno-unused-variable",
     "-fno-omit-frame-pointer",
   ]
-  sources = [ "formproviderstub_fuzzer.cpp" ]
+  sources = [
     "${form_fwk_path}/test/fuzztest/common/fuzz_stub.cpp",
-
+    "formproviderstub_fuzzer.cpp",
+  ]
   deps = [
     "${form_fwk_path}:libfms_internal_static",
     "${form_fwk_path}:form_manager",

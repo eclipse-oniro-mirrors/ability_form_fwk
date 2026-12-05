@@ -27,7 +27,6 @@
 #undef private
 #undef protected
 #include "ffrt.h"
-#include "rdb_helper.h"
 
 using namespace OHOS;
 using namespace OHOS::AAFwk;

@@ -21,8 +21,6 @@
 #include <chrono>
 #include <thread>
 
-#include "rdb_helper.h"
-
 #define private public
 #define protected public
 #include "feature/bundle_distributed/form_distributed_mgr.h"

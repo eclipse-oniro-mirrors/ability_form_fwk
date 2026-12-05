@@ -29,7 +29,6 @@
 #undef protected
 #include "ffrt.h"
 #include "securec.h"
-#include "rdb_helper.h"
 
 using namespace OHOS::AppExecFwk;
 

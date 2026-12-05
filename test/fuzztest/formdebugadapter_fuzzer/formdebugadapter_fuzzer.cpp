@@ -24,7 +24,6 @@
 #define protected public
 #include "form_mgr/form_debug_adapter.h"
 #include "ffrt.h"
-#include "rdb_helper.h"
 
 #undef private
 #undef protected

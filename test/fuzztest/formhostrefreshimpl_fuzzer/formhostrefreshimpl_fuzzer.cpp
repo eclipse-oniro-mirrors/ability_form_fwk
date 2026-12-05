@@ -22,8 +22,6 @@
 #include <fuzzer/FuzzedDataProvider.h>
 #include <thread>
 
-#include "rdb_helper.h"
-
 #define private public
 #define protected public
 #include "form_refresh/refresh_impl/form_host_refresh_impl.h"

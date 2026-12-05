@@ -24,7 +24,6 @@
 #include <unordered_map>
 #include <vector>
 
-#include "rdb_helper.h"
 #include "ffrt.h"
 
 #define private public

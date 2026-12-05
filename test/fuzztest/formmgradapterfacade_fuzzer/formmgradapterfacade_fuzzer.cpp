@@ -41,7 +41,6 @@
 #include "want_params.h"
 #include "configuration.h"
 #include "ffrt.h"
-#include "rdb_helper.h"
 
 using namespace OHOS::AppExecFwk;
 using Want = OHOS::AAFwk::Want;

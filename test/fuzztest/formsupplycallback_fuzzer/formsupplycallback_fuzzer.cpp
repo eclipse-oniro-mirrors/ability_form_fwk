@@ -30,7 +30,6 @@
 #undef private
 #undef protected
 #include "securec.h"
-#include "rdb_helper.h"
 #include "ffrt.h"
 
 using namespace OHOS::AppExecFwk;

@@ -26,7 +26,6 @@
 #include "data_center/form_info/form_info_mgr.h"
 #include "data_center/form_info/form_info_helper.h"
 #include "ffrt.h"
-#include "rdb_helper.h"
 #undef private
 #undef protected
 

@@ -34,10 +34,11 @@ ohos_fuzztest("FormProviderMgrFuzzTest") {
     "-fno-omit-frame-pointer",
   ]
   ldflags = [ "-Wl,--allow-multiple-definition" ]
-  sources = [ "formprovidermgr_fuzzer.cpp" ]
+  sources = [
     "${form_fwk_path}/test/fuzztest/common/fuzz_rdb_stub.cpp",
     "${form_fwk_path}/test/fuzztest/common/fuzz_stub.cpp",
-
+    "formprovidermgr_fuzzer.cpp",
+  ]
   deps = [
     "${form_fwk_path}:libfms_internal_static",
     "${form_fwk_path}:fmskit_native",

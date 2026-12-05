@@ -28,7 +28,6 @@
 #include "form_refresh/strategy/refresh_config.h"
 #include "data_center/form_data_mgr.h"
 #include "ffrt.h"
-#include "rdb_helper.h"
 #undef private
 #undef protected
 

@@ -45,7 +45,6 @@
 #include "status_mgr_center/form_status.h"
 #include "feature/param_update/param_control.h"
 #include "ffrt.h"
-#include "rdb_helper.h"
 
 using namespace OHOS::AppExecFwk;
 

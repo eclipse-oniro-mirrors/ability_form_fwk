@@ -23,7 +23,6 @@
 // parameter-watch callbacks, which otherwise race static teardown at exit.
 
 extern "C" {
-
 void* ffrt_alloc_auto_managed_function_storage_base(ffrt_function_kind_t kind)
 {
     return malloc(ffrt_auto_managed_function_storage_size);

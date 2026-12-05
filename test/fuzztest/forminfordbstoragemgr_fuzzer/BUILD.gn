@@ -34,10 +34,11 @@ ohos_fuzztest("FormInfoRdbStorageMgrFuzzTest") {
     "-Wno-unused-variable",
     "-fno-omit-frame-pointer",
   ]
-  sources = [ "forminfordbstoragemgr_fuzzer.cpp" ]
+  sources = [
     "${form_fwk_path}/test/fuzztest/common/fuzz_rdb_stub.cpp",
     "${form_fwk_path}/test/fuzztest/common/fuzz_stub.cpp",
-
+    "forminfordbstoragemgr_fuzzer.cpp",
+  ]
   deps = [
     "${form_fwk_path}:form_manager",
     "${form_fwk_path}:libfms_internal_static",

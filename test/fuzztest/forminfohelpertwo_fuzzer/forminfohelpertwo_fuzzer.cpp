@@ -33,7 +33,6 @@
 #include "form_info.h"
 #include "form_constants.h"
 #include "ffrt.h"
-#include "rdb_helper.h"
 
 using namespace OHOS::AppExecFwk;
 

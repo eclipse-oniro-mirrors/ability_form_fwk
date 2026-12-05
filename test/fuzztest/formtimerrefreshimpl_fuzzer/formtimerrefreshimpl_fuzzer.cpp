@@ -27,7 +27,6 @@
 #include "form_refresh/refresh_impl/form_timer_refresh_impl.h"
 #include "form_refresh/strategy/refresh_config.h"
 #include "ffrt.h"
-#include "rdb_helper.h"
 #undef private
 #undef protected
 
