@@ -315,6 +315,11 @@ ohos_static_library("libfms_internal_static") {
   ]
 
   defines = []
+
+  if (is_emulator) {
+    defines += [ "IS_EMULATOR" ]
+  }
+
   if (softbus_enable && device_manager_enable) {
     sources += [
       "services/src/feature/service_discovery/form_service_discovery.cpp",

@@ -388,6 +388,10 @@ static const std::unordered_map<int32_t, FormErrInfo> FORM_ERROR_CODES = {
     {
         ERR_APPEXECFWK_FORM_CD_INVALID_MSG_TYPE,
         { ERR_FORM_EXTERNAL_CD_PEER_SERVICE_UNAVAILABLE, "Remote form service is unavailable." }
+    },
+    {
+        ERR_APPEXECFWK_FORM_EMULATOR_NOT_SUPPORTED,
+        { ERR_FORM_EXTERNAL_EMULATOR_NOT_SUPPORTED, "" }
     }
 };
 
@@ -398,6 +402,8 @@ static const std::unordered_map<int32_t, std::string> EXTERNAL_ERR_RELATED_MSG =
         "left unspecified; 2. Incorrect parameter types; 3. Parameter verification failed." },
     { ERR_FORM_EXTERNAL_SYSTEMCAP_ERROR,              "Capability not supported because due to "
         "limited device capabilities." },
+    { ERR_FORM_EXTERNAL_EMULATOR_NOT_SUPPORTED,       "The capability is not supported on the "
+        "emulator at this time." },
     { ERR_FORM_EXTERNAL_KERNEL_ERROR,                 "A generic kernel error occurred." },
     { ERR_FORM_EXTERNAL_KERNEL_MALLOC_ERROR,          "Failed to alloc." },
     { ERR_FORM_EXTERNAL_IPC_ERROR,                    "IPC connection error." },
