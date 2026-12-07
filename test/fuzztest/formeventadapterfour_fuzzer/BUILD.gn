@@ -35,6 +35,8 @@ ohos_fuzztest("FormEventAdapterFourFuzzTest") {
     "-fno-omit-frame-pointer",
   ]
   sources = [
+    "${form_fwk_path}/test/fuzztest/common/fuzz_rdb_stub.cpp",
+    "${form_fwk_path}/test/fuzztest/common/fuzz_stub.cpp",
     "formeventadapterfour_fuzzer.cpp",
   ]
 
@@ -70,6 +72,7 @@ ohos_fuzztest("FormEventAdapterFourFuzzTest") {
     "ipc:ipc_core",
     "libxml2:libxml2",
     "safwk:system_ability_fwk",
+    "relational_store:native_rdb",
     "samgr:samgr_proxy",
     "openssl:libcrypto_shared",
     "data_share:datashare_common",

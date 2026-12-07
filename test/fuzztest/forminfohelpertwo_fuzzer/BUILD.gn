@@ -34,8 +34,11 @@ ohos_fuzztest("FormInfoHelperTwoFuzzTest") {
     "-Wno-unused-variable",
     "-fno-omit-frame-pointer",
   ]
-  sources = [ "forminfohelpertwo_fuzzer.cpp" ]
-
+  sources = [
+    "${form_fwk_path}/test/fuzztest/common/fuzz_rdb_stub.cpp",
+    "${form_fwk_path}/test/fuzztest/common/fuzz_stub.cpp",
+    "forminfohelpertwo_fuzzer.cpp",
+  ]
   deps = [
     "${form_fwk_path}:form_manager",
     "${form_fwk_path}:libfms_internal_static",

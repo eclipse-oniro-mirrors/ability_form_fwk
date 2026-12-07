@@ -34,8 +34,10 @@ ohos_fuzztest("FormFreeInstallOperatorFuzzTest") {
     "-Wno-unused-variable",
     "-fno-omit-frame-pointer",
   ]
-  sources = [ "formfreeinstalloperator_fuzzer.cpp" ]
-
+  sources = [
+    "${form_fwk_path}/test/fuzztest/common/fuzz_stub.cpp",
+    "formfreeinstalloperator_fuzzer.cpp",
+  ]
   deps = [
     "${form_fwk_path}:form_manager",
     "${form_fwk_path}:libfms_internal_static",

@@ -36,6 +36,7 @@ ohos_fuzztest("FormTimerMgrThreeFuzzTest") {
     "-fno-omit-frame-pointer",
   ]
   sources = [
+    "${form_fwk_path}/test/fuzztest/common/fuzz_stub.cpp",
     "formtimermgrthree_fuzzer.cpp"
   ]
 

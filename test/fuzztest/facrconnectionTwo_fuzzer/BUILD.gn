@@ -37,6 +37,7 @@ ohos_fuzztest("facrconnectionTwoFuzzTest") {
   ]
 
   sources = [
+    "${form_fwk_path}/test/fuzztest/common/fuzz_stub.cpp",
     "facrconnectionTwo_fuzzer.cpp",
   ]
 

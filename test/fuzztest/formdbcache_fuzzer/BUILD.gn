@@ -33,8 +33,11 @@ ohos_fuzztest("FormDbCacheFuzzTest") {
     "-Wno-unused-variable",
     "-fno-omit-frame-pointer",
   ]
-  sources = [ "formdbcache_fuzzer.cpp" ]
-
+  sources = [
+    "${form_fwk_path}/test/fuzztest/common/fuzz_rdb_stub.cpp",
+    "${form_fwk_path}/test/fuzztest/common/fuzz_stub.cpp",
+    "formdbcache_fuzzer.cpp",
+  ]
   deps = [
     "${form_fwk_path}:libfms_internal_static",
     "${form_fwk_path}:fmskit_native",

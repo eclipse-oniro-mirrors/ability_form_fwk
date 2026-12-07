@@ -33,8 +33,11 @@ ohos_fuzztest("FormInfoMgrThreeFuzzTest") {
     "-Wno-unused-variable",
     "-fno-omit-frame-pointer",
   ]
-  sources = [ "forminfomgrthree_fuzzer.cpp" ]
-
+  sources = [
+    "${form_fwk_path}/test/fuzztest/common/fuzz_rdb_stub.cpp",
+    "${form_fwk_path}/test/fuzztest/common/fuzz_stub.cpp",
+    "forminfomgrthree_fuzzer.cpp",
+  ]
   deps = [
     "${form_fwk_path}:form_manager",
     "${form_fwk_path}:libfms_internal_static",
@@ -45,6 +48,7 @@ ohos_fuzztest("FormInfoMgrThreeFuzzTest") {
   ]
 
   external_deps = [
+    "relational_store:native_rdb",
     "ability_base:base",
     "ability_base:want",
     "ability_runtime:ability_connect_callback_stub",

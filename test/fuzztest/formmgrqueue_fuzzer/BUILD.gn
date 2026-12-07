@@ -36,6 +36,7 @@ ohos_fuzztest("FormMgrQueueFuzzTest") {
   ]
 
   sources = [
+    "${form_fwk_path}/test/fuzztest/common/fuzz_stub.cpp",
     "${form_fwk_path}/services/common/src/queue/form_base_serial_queue.cpp",
     "${form_fwk_path}/services/common/src/queue/form_singleton_queue_base.cpp",
     "formmgrqueue_fuzzer.cpp"

@@ -34,6 +34,8 @@ ohos_fuzztest("FormAbnormalReporterFuzzTest") {
     "-fno-omit-frame-pointer",
   ]
   sources = [
+    "${form_fwk_path}/test/fuzztest/common/fuzz_rdb_stub.cpp",
+    "${form_fwk_path}/test/fuzztest/common/fuzz_stub.cpp",
     "formabnormalreporter_fuzzer.cpp"
 
   ]
@@ -63,6 +65,7 @@ ohos_fuzztest("FormAbnormalReporterFuzzTest") {
     "ipc:ipc_core",
     "libxml2:libxml2",
     "safwk:system_ability_fwk",
+    "relational_store:native_rdb",
     "samgr:samgr_proxy",
   ]
 }

@@ -36,6 +36,7 @@ ohos_fuzztest("AccountCommonEventObserverFuzzTest") {
   ]
 
   sources = [
+    "${form_fwk_path}/test/fuzztest/common/fuzz_stub.cpp",
     "accountcommoneventobserver_fuzzer.cpp"
   ]
 

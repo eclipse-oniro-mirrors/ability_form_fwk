@@ -34,8 +34,10 @@ ohos_fuzztest("FormAbilityConnectionFuzzTest") {
     "-Wno-unused-variable",
     "-fno-omit-frame-pointer",
   ]
-  sources = [ "formabilityconnection_fuzzer.cpp" ]
-
+  sources = [
+    "${form_fwk_path}/test/fuzztest/common/fuzz_stub.cpp",
+    "formabilityconnection_fuzzer.cpp",
+  ]
   deps = [
     #    "${ability_runtime_path}/frameworks/native/ability/native:abilitykit_native",
     #    "${ability_runtime_path}/interfaces/inner_api/app_manager:app_manager",

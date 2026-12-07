@@ -36,6 +36,8 @@ ohos_fuzztest("FormAccountRefreshImplFuzzTest") {
   ]
 
   sources = [
+    "${form_fwk_path}/test/fuzztest/common/fuzz_rdb_stub.cpp",
+    "${form_fwk_path}/test/fuzztest/common/fuzz_stub.cpp",
     "formaccountrefreshimpl_fuzzer.cpp"
   ]
 
@@ -74,6 +76,7 @@ ohos_fuzztest("FormAccountRefreshImplFuzzTest") {
     "kv_store:distributeddata_inner",
     "libxml2:libxml2",
     "safwk:system_ability_fwk",
+    "relational_store:native_rdb",
     "samgr:samgr_proxy",
   ]
 }

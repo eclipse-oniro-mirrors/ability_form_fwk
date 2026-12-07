@@ -33,8 +33,10 @@ ohos_fuzztest("FormTimerMgrTwoFuzzTest") {
     "-Wno-unused-variable",
     "-fno-omit-frame-pointer",
   ]
-  sources = [ "formtimermgrtwo_fuzzer.cpp" ]
-
+  sources = [
+    "${form_fwk_path}/test/fuzztest/common/fuzz_stub.cpp",
+    "formtimermgrtwo_fuzzer.cpp",
+  ]
   deps = [
     "${form_fwk_path}:form_manager",
     "${form_fwk_path}:libfms_internal_static",

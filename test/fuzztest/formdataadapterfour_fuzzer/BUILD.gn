@@ -35,6 +35,8 @@ ohos_fuzztest("FormDataAdapterFourFuzzTest") {
     "-fno-omit-frame-pointer",
   ]
   sources = [
+    "${form_fwk_path}/test/fuzztest/common/fuzz_rdb_stub.cpp",
+    "${form_fwk_path}/test/fuzztest/common/fuzz_stub.cpp",
     "formdataadapterfour_fuzzer.cpp",
   ]
 
@@ -49,6 +51,7 @@ ohos_fuzztest("FormDataAdapterFourFuzzTest") {
   ]
 
   external_deps = [
+    "relational_store:native_rdb",
     "ability_base:base",
     "ability_base:want",
     "ability_runtime:ability_connect_callback_stub",

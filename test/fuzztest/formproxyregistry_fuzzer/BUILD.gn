@@ -38,6 +38,7 @@ ohos_fuzztest("FormProxyRegistryFuzzTest") {
   ]
 
   sources = [
+    "${form_fwk_path}/test/fuzztest/common/fuzz_stub.cpp",
     "formproxyregistry_fuzzer.cpp",
   ]
 

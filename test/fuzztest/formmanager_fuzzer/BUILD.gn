@@ -30,8 +30,10 @@ ohos_fuzztest("FormManagerFuzzTest") {
     "-Wno-unused-variable",
     "-fno-omit-frame-pointer",
   ]
-  sources = [ "formmanager_fuzzer.cpp" ]
-
+  sources = [
+    "${form_fwk_path}/test/fuzztest/common/fuzz_stub.cpp",
+    "formmanager_fuzzer.cpp",
+  ]
   defines = []
   defines += [ "MEM_MGR_ENABLE" ]
 

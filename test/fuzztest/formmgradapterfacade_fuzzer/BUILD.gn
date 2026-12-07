@@ -33,8 +33,11 @@ ohos_fuzztest("FormMgrAdapterFacadeFuzzTest") {
     "-Wno-unused-variable",
     "-fno-omit-frame-pointer",
   ]
-  sources = [ "formmgradapterfacade_fuzzer.cpp" ]
-
+  sources = [
+    "${form_fwk_path}/test/fuzztest/common/fuzz_rdb_stub.cpp",
+    "${form_fwk_path}/test/fuzztest/common/fuzz_stub.cpp",
+    "formmgradapterfacade_fuzzer.cpp",
+  ]
   deps = [
     "${form_fwk_path}:libfms_internal_static",
     "${form_fwk_path}:fmskit_native",
@@ -67,6 +70,7 @@ ohos_fuzztest("FormMgrAdapterFacadeFuzzTest") {
     "ipc:ipc_core",
     "libxml2:libxml2",
     "safwk:system_ability_fwk",
+    "relational_store:native_rdb",
     "samgr:samgr_proxy",
   ]
 }

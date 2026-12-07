@@ -34,6 +34,8 @@ ohos_fuzztest("FormBundleForbidMgrFuzzTest") {
     "-fno-omit-frame-pointer",
   ]
   sources = [
+    "${form_fwk_path}/test/fuzztest/common/fuzz_rdb_stub.cpp",
+    "${form_fwk_path}/test/fuzztest/common/fuzz_stub.cpp",
     "formbundleforbidmgr_fuzzer.cpp",
   ]
 

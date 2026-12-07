@@ -35,8 +35,11 @@ ohos_fuzztest("FormSyseventReceiverTwoFuzzTest") {
     "-Wno-unused-variable",
     "-fno-omit-frame-pointer",
   ]
-  sources = [ "formsyseventreceiverTwo_fuzzer.cpp" ]
-
+  sources = [
+    "${form_fwk_path}/test/fuzztest/common/fuzz_rdb_stub.cpp",
+    "${form_fwk_path}/test/fuzztest/common/fuzz_stub.cpp",
+    "formsyseventreceiverTwo_fuzzer.cpp",
+  ]
   deps = [
     "${form_fwk_path}:libfms_internal_static",
     "${form_fwk_path}:fmskit_native",
@@ -46,6 +49,7 @@ ohos_fuzztest("FormSyseventReceiverTwoFuzzTest") {
   ]
 
   external_deps = [
+    "relational_store:native_rdb",
     "ability_base:base",
     "ability_base:want",
     "ability_runtime:ability_connect_callback_stub",

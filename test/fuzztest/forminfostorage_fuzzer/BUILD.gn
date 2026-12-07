@@ -35,6 +35,8 @@ ohos_fuzztest("FormInfoStorageFuzzTest") {
     "-fno-omit-frame-pointer",
   ]
   sources = [
+    "${form_fwk_path}/test/fuzztest/common/fuzz_rdb_stub.cpp",
+    "${form_fwk_path}/test/fuzztest/common/fuzz_stub.cpp",
     "forminfostorage_fuzzer.cpp"
   ]
 
@@ -57,6 +59,7 @@ ohos_fuzztest("FormInfoStorageFuzzTest") {
     "ffrt:libffrt",
     "hilog:libhilog",
     "ipc:ipc_core",
+    "relational_store:native_rdb",
     "samgr:samgr_proxy",
   ]
 }

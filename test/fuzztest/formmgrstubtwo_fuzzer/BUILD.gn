@@ -31,6 +31,7 @@ ohos_fuzztest("FormMgrStubTwoFuzzTest") {
     "-fno-omit-frame-pointer",
   ]
   sources = [
+    "${form_fwk_path}/test/fuzztest/common/fuzz_stub.cpp",
     "formmgrstubtwo_fuzzer.cpp",
     # The production DSO hides these symbols via libform_manager.map, but the
     # fuzzer drives the table and handlers directly.

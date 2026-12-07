@@ -35,6 +35,7 @@ ohos_fuzztest("FormEventAdapterFuzzTest") {
     "-fno-omit-frame-pointer",
   ]
   sources = [
+    "${form_fwk_path}/test/fuzztest/common/fuzz_stub.cpp",
     "formeventadapter_fuzzer.cpp",
   ]
 

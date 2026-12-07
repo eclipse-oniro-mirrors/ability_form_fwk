@@ -31,6 +31,7 @@ ohos_fuzztest("FormMgrStubFuzzTest") {
     "-fno-omit-frame-pointer",
   ]
   sources = [
+    "${form_fwk_path}/test/fuzztest/common/fuzz_stub.cpp",
     "formmgrstub_fuzzer.cpp",
     # The production DSO exports only GetInstance/SetAccessChecker via
     # libform_manager.map; the fuzzer drives the table and handlers directly.

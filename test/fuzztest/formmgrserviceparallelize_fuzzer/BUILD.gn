@@ -36,6 +36,8 @@ ohos_fuzztest("FormMgrServiceParallelizeFuzzTest") {
   ]
 
   sources = [
+    "${form_fwk_path}/test/fuzztest/common/fuzz_rdb_stub.cpp",
+    "${form_fwk_path}/test/fuzztest/common/fuzz_stub.cpp",
     "formmgrserviceparallelize_fuzzer.cpp",
     "strategy/src/form_host_parallelize_fuzz.cpp",
     "strategy/src/form_observer_parallelize_fuzz.cpp",
@@ -57,6 +59,7 @@ ohos_fuzztest("FormMgrServiceParallelizeFuzzTest") {
   defines += [ "MEM_MGR_ENABLE" ]
 
   external_deps = [
+    "relational_store:native_rdb",
     "ability_base:base",
     "ability_base:want",
     "ability_runtime:ability_connect_callback_stub",

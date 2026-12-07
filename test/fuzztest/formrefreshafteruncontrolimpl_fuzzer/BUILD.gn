@@ -36,6 +36,7 @@ ohos_fuzztest("FormRefreshAfterUncontrolImplFuzzTest") {
   ]
 
   sources = [
+    "${form_fwk_path}/test/fuzztest/common/fuzz_stub.cpp",
     "formrefreshafteruncontrolimpl_fuzzer.cpp"
   ]
 

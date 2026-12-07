@@ -35,6 +35,8 @@ ohos_fuzztest("FormHostRefreshImplFuzzTest") {
   ]
 
   sources = [
+    "${form_fwk_path}/test/fuzztest/common/fuzz_rdb_stub.cpp",
+    "${form_fwk_path}/test/fuzztest/common/fuzz_stub.cpp",
     "formhostrefreshimpl_fuzzer.cpp",
   ]
 

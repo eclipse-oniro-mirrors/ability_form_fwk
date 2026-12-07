@@ -29,8 +29,10 @@ ohos_fuzztest("FormExtensionProcessPoolFuzzTest") {
     "${form_fwk_path}/services/include",
   ]
 
-  sources = [ "formextensionprocesspool_fuzzer.cpp" ]
-
+  sources = [
+    "${form_fwk_path}/test/fuzztest/common/fuzz_stub.cpp",
+    "formextensionprocesspool_fuzzer.cpp",
+  ]
   cflags = [
     "-g",
     "-O0",

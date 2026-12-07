@@ -24,30 +24,6 @@
 #include <fuzzer/FuzzedDataProvider.h>
 #include "ffrt.h"
 
-#include "rdb_helper.h"
-
-extern "C" void* ffrt_alloc_auto_managed_function_storage_base(ffrt_function_kind_t kind)
-{
-    return malloc(ffrt_auto_managed_function_storage_size);
-}
-
-extern "C" ffrt_task_handle_t ffrt_queue_submit_h(
-    ffrt_queue_t queue, ffrt_function_header_t* f, const ffrt_task_attr_t* attr)
-{
-    if (f != nullptr) {
-        if (f->destroy != nullptr) {
-            f->destroy(f);
-        }
-        free(f);
-    }
-    return nullptr;
-}
-
-extern "C" int WatchParameter(const char *, void (*)(const char *, const char *, void *), void *)
-{
-    return 0;
-}
-
 #define private public
 #define protected public
 #include "form_mgr/form_lifecycle_adapter.h"
@@ -64,20 +40,6 @@ extern "C" int WatchParameter(const char *, void (*)(const char *, const char *,
 #include "form_supply_stub.h"
 #include "want.h"
 #include "want_params.h"
-
-// Interpose RdbHelper::GetRdbStore so no real rdb store is opened. Opening the
-// store spawns async rdb threads that outlive the fuzz process and race with
-// rdb's static SqlLog teardown at exit (heap-use-after-free).
-namespace OHOS {
-namespace NativeRdb {
-std::shared_ptr<RdbStore> RdbHelper::GetRdbStore(
-    const RdbStoreConfig &config, int version, RdbOpenCallback &openCallback, int &errCode)
-{
-    errCode = E_ERROR;
-    return nullptr;
-}
-} // namespace NativeRdb
-} // namespace OHOS
 
 using namespace OHOS::AppExecFwk;
 using Want = OHOS::AAFwk::Want;

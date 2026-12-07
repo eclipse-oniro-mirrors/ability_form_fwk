@@ -51,6 +51,8 @@ ohos_fuzztest("formrefreshFuzzTest") {
   ]
 
   sources = [
+    "${form_fwk_path}/test/fuzztest/common/fuzz_rdb_stub.cpp",
+    "${form_fwk_path}/test/fuzztest/common/fuzz_stub.cpp",
     "${form_fwk_path}/services/common/src/util/form_status_print.cpp",
     "${form_fwk_path}/services/common/src/queue/form_base_serial_queue.cpp",
     "${form_fwk_path}/services/common/src/queue/form_singleton_queue_base.cpp",
@@ -96,6 +98,7 @@ ohos_fuzztest("formrefreshFuzzTest") {
     "os_account:os_account_innerkits",
     "libxml2:libxml2",
     "safwk:system_ability_fwk",
+    "relational_store:native_rdb",
     "samgr:samgr_proxy",
   ]
 }
