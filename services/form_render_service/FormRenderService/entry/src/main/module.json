@@ -8,13 +8,10 @@
       "tablet",
       "2in1",
       "wearable",
-      "phone",
-      "tv",
-      "car"
+      "tv"
     ],
     "deliveryWithInstall": true,
     "installationFree": false,
-    "pages": "",
     "uiSyntax": "ets",
     "abilities": [],
     "requestPermissions": [
@@ -26,12 +23,12 @@
       {
         "name": "ServiceExtension",
         "description": "service",
-        "icon": "",
         "type": "service",
         "visible": false,
-        "srcEntrance": "./ets/ServiceExtension/ServiceExtension.ts",
-        "uri": "ServiceExtension://com.ohos.formrenderservice.ServiceExtension"
+        "uri": "ServiceExtension://com.ohos.formrenderservice.ServiceExtension",
+        "srcEntry": "./ets/ServiceExtension/ServiceExtension.ts"
       }
-    ]
+    ],
+    "metadata": []
   }
 }

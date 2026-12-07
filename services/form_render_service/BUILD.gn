@@ -28,35 +28,8 @@ config("formrender_config") {
   }
 }
 
-ohos_hap("formrender_service_hap") {
-  hap_profile = "FormRenderService/entry/src/main/module.json"
-  deps = [
-    ":FormRender_js_assets",
-    ":FormRender_resources",
-  ]
-  shared_libraries = [ ":formrender_service" ]
-  certificate_profile = "${form_render_service_path}/signature/formrender.p7b"
-  hap_name = "Form_Render_Service"
-  part_name = "form_fwk"
-  subsystem_name = "ability"
-  module_install_dir = "app/com.ohos.formrenderservice"
-}
-
-ohos_js_assets("FormRender_js_assets") {
-  hap_profile = "FormRenderService/entry/src/main/module.json"
-  ets2abc = true
-  source_dir = "FormRenderService/entry/src/main/ets"
-}
-
-ohos_app_scope("FormRender_app_profile") {
-  app_profile = "FormRenderService/AppScope/app.json"
-  sources = [ "FormRenderService/AppScope/resources" ]
-}
-
-ohos_resources("FormRender_resources") {
-  sources = [ "FormRenderService/entry/src/main/resources" ]
-  deps = [ ":FormRender_app_profile" ]
-  hap_profile = "FormRenderService/entry/src/main/module.json"
+group("formrender_service_hap") {
+  deps = [ "FormRenderService:formrender_service_hap" ]
 }
 
 ohos_shared_library("formrender") {
