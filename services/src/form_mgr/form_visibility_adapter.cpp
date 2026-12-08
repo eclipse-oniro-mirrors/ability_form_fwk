@@ -319,7 +319,8 @@ void FormVisibilityAdapter::FilterDataByVisibleType(
         FormRecord formRecord = formRecordEntry.second;
         formRecord.isNeedNotify = false;
         HILOG_INFO("formRecord no need notify,formId:%{public}" PRId64 ".", formRecord.formId);
-        if (!FormDataMgr::GetInstance().UpdateFormRecord(formRecord.formId, formRecord)) {
+        if (!FormDataMgr::GetInstance().UpdateFormRecord(formRecord.formId,
+            [](FormRecord &inner) { inner.isNeedNotify = false; })) {
             HILOG_ERROR("update restoreFormRecords failed,formId:%{public}" PRId64 ".", formRecord.formId);
         }
     }
@@ -629,8 +630,8 @@ int32_t FormVisibilityAdapter::SetFormsRecyclable(const std::vector<int64_t> &fo
             continue;
         }
 
-        record.lowMemoryRecycleStatus = LowMemoryRecycleStatus::RECYCLABLE;
-        FormDataMgr::GetInstance().UpdateFormRecord(matchedFormId, record);
+        FormDataMgr::GetInstance().UpdateFormRecord(matchedFormId,
+            [](FormRecord &inner) { inner.lowMemoryRecycleStatus = LowMemoryRecycleStatus::RECYCLABLE; });
         validFormIds.emplace_back(matchedFormId);
         HILOG_INFO("[%{public}s]formId:%{public}" PRId64 " recyclable", __FUNCTION__, formId);
     }

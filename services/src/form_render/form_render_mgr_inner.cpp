@@ -157,7 +157,7 @@ ErrCode FormRenderMgrInner::GetConnectionAndRenderForm(FormRecord &formRecord, W
         return ERR_OK;
     }
 
-    auto task = [formRecord, want, weak = weak_from_this()]() {
+    auto task = [formId = formRecord.formId, want, weak = weak_from_this()]() {
         sptr<IRemoteObject> remoteObject;
         auto formRenderMgrInner = weak.lock();
         if (!formRenderMgrInner) {
@@ -169,11 +169,14 @@ ErrCode FormRenderMgrInner::GetConnectionAndRenderForm(FormRecord &formRecord, W
             HILOG_ERROR("get remote object fail");
             return;
         }
-        FormRecord newRecord(formRecord);
+        FormRecord newRecord;
+        if (!FormDataMgr::GetInstance().GetFormRecord(formId, newRecord)) {
+            HILOG_ERROR("record deleted, drop pending render task, formId:%{public}" PRId64, formId);
+            return;
+        }
         std::string cacheData;
         std::map<std::string, std::pair<sptr<FormAshmem>, int32_t>> imageDataMap;
-        bool hasCacheData = FormCacheMgr::GetInstance().GetData(formRecord.formId, cacheData, imageDataMap);
-        if (hasCacheData) {
+        if (FormCacheMgr::GetInstance().GetData(formId, cacheData, imageDataMap)) {
             newRecord.formProviderInfo.SetFormDataString(cacheData);
             newRecord.formProviderInfo.SetImageDataMap(imageDataMap);
         }
