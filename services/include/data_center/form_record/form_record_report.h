@@ -62,6 +62,7 @@ public:
     DISALLOW_COPY_AND_MOVE(FormRecordReport);
 public:
     void ClearReportInfo();
+    void DeleteReportInfo(int64_t formId);
     void IncreaseUpdateTimes(int64_t formId, HiSysEventPointType type);
     std::map<int64_t, std::queue<FormRecordReportInfo>> &GetFormRecords();
     void SetFormRecordRecordInfo(int64_t formId, const Want &want);

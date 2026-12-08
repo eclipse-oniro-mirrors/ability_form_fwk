@@ -1228,6 +1228,12 @@ public:
 
 private:
     /**
+     * @brief Delete all caches of the form when the form is removed.
+     * @param formId form id.
+     */
+    void DeleteFormCache(const int64_t formId);
+
+    /**
      * @brief Create form record.
      * @param formInfo The form item info.
      * @param callingUid The UID of the proxy.

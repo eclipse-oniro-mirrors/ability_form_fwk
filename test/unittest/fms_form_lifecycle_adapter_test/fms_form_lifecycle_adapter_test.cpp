@@ -1522,7 +1522,7 @@ HWTEST_F(FmsFormLifecycleAdapterTest, RecoverForms_007, TestSize.Level1)
         .Times(1);
     EXPECT_CALL(*MockFormDataMgr::obj, GetFormRecord(_, _))
         .WillOnce(DoAll(SetArgReferee<1>(record), Return(true)));
-    EXPECT_CALL(*MockFormDataMgr::obj, UpdateFormRecord(_, _))
+    EXPECT_CALL(*MockFormDataMgr::obj, UpdateFormRecordFunc(_, _))
         .WillOnce(Return(true));
 
     auto result = FormLifecycleAdapter::GetInstance().RecoverForms(formIds, want);

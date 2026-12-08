@@ -173,6 +173,16 @@ void FormReport::RemoveFormId(int64_t formId)
     }
 }
 
+void FormReport::DeleteFormStatistic(int64_t formId)
+{
+    {
+        std::lock_guard<std::mutex> guard(formReport_);
+        formStatisticMap_.erase(formId);
+    }
+    std::lock_guard<std::mutex> guard(formIdsMutex_);
+    formIds_.erase(formId);
+}
+
 bool FormReport::HasFormId(int64_t formId)
 {
     std::lock_guard<std::mutex> guard(formIdsMutex_);
