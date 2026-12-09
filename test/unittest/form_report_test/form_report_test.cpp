@@ -72,6 +72,25 @@ HWTEST_F(FormReportTest, FormReport_001, TestSize.Level1)
 }
 
 /**
+ * @tc.name: FormReport_DeleteFormStatistic_001
+ * @tc.desc: test DeleteFormStatistic removes statistic entry and form id.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FormReportTest, FormReport_DeleteFormStatistic_001, TestSize.Level1)
+{
+    formReport.SetFormRecordInfo(testFormId, want);
+    formReport.InsertFormId(testFormId);
+    auto statisticIt = formReport.formStatisticMap_.find(testFormId);
+    ASSERT_NE(statisticIt, formReport.formStatisticMap_.end());
+    EXPECT_TRUE(formReport.HasFormId(testFormId));
+
+    formReport.DeleteFormStatistic(testFormId);
+
+    EXPECT_EQ(formReport.formStatisticMap_.find(testFormId), formReport.formStatisticMap_.end());
+    EXPECT_FALSE(formReport.HasFormId(testFormId));
+}
+
+/**
  * @tc.name: FormReport_002
  * @tc.desc: test SetStartGetTime function.
  * @tc.type: FUNC
