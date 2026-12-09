@@ -23,10 +23,14 @@
 #include "ipc_skeleton.h"
 #include "iservice_registry.h"
 #include "system_ability_definition.h"
+#include "parameter.h"
+#include <cstring>
 
 namespace OHOS {
 namespace AppExecFwk {
 namespace {
+constexpr const char *PARAM_PC_MODE = "persist.sceneboard.ispcmode";
+constexpr const char *DUAL_MODE_MAINMODE_PARAM_KEY = "const.sceneboard.mainmode";
 class BundleMgrDeathRecipient : public IRemoteObject::DeathRecipient {
 public:
     void OnRemoteDied(const wptr<IRemoteObject> &object) override
@@ -664,6 +668,28 @@ ErrCode FormBmsHelper::GetEnabledCloneIndex(int32_t userId, const std::string &b
     }
     appIndex = bundleInfos.front().appIndex;
     return ERR_OK;
+}
+
+void FormBmsHelper::UpdateDeviceMode()
+{
+    constexpr int pcModeValueLen = 6; // strlen of false + 1
+    constexpr int pcModeKeyValueLen = 2; // strlen of "0" + 1
+    constexpr const char *PAD_MODE = "0"; // PAD mode
+    constexpr const char *PC_MODE = "1"; // PC mode
+    char value[pcModeValueLen] = {0};
+    GetParameter(PARAM_PC_MODE, "false", value, sizeof(value));
+    char dualMode[pcModeKeyValueLen] = {0};
+    GetParameter(DUAL_MODE_MAINMODE_PARAM_KEY, PAD_MODE, dualMode, sizeof(dualMode));
+    std::lock_guard<std::mutex> lock(deviceModeMutex_);
+    std::string currentMode = (strcmp(value, "true") == 0) ? PC_MODE : PAD_MODE;
+    isSecondMode_ = (currentMode != dualMode);
+    HILOG_INFO("UpdateDeviceMode currentMode:%{public}s", isSecondMode_ ? "secondMode" : "mainMode");
+}
+
+bool FormBmsHelper::IsSecondMode()
+{
+    std::lock_guard<std::mutex> lock(deviceModeMutex_);
+    return isSecondMode_;
 }
 } // namespace AppExecFwk
 } // namespace OHOS

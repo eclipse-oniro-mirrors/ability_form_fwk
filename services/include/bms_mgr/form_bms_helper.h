@@ -313,8 +313,10 @@ public:
      * @return Returns true on success, false on failure.
      */
     bool GetBundleInfos(int32_t flag, std::vector<BundleInfo> &bundleInfos, int32_t userId);
-
+    void UpdateDeviceMode();
+    bool IsSecondMode();
     static constexpr int64_t INVALID_UID = -1;
+    static constexpr int32_t SECOND_MODE_INDEX = 10000;
 private:
     /**
      * @brief Generate module key.
@@ -337,6 +339,8 @@ private:
     std::mutex registerMutex_;
     std::mutex iBundleInstallerMutex_;
     bool hasRegisterBundleEvent_ = false;
+    std::mutex deviceModeMutex_;
+    bool isSecondMode_ = false;
 };
 }  // namespace AppExecFwk
 }  // namespace OHOS
