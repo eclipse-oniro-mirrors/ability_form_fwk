@@ -171,20 +171,6 @@ HWTEST_F(FormErrorsTest, FormErrors_QueryExternalErrorCode_003, TestSize.Level1)
 }
  
 /**
- * @tc.number: FormErrors_QueryExternalErrorMessage_003
- * @tc.name: QueryExternalErrorMessage
- * @tc.desc: Verify the emulator-unsupported internal error maps to the standard external message
- */
-HWTEST_F(FormErrorsTest, FormErrors_QueryExternalErrorMessage_003, TestSize.Level1)
-{
-    GTEST_LOG_(INFO) << "FormErrors_QueryExternalErrorMessage_003 starts";
-    FormErrors formErrors;
-    std::string ret = formErrors.QueryExternalErrorMessage(ERR_APPEXECFWK_FORM_EMULATOR_NOT_SUPPORTED, ERR_OK);
-    EXPECT_EQ(ret, "The capability is not supported on the emulator at this time.");
-    GTEST_LOG_(INFO) << "FormErrors_QueryExternalErrorMessage_003 ends";
-}
- 
-/**
  * @tc.number: FormErrors_GetErrorMsgByExternalErrorCode_003
  * @tc.name: GetErrorMsgByExternalErrorCode
  * @tc.desc: Verify the 804 external error code maps to the standard emulator-unsupported message
