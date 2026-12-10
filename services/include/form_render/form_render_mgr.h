@@ -141,7 +141,7 @@ public:
 
     void RerenderAllFormsImmediate(int32_t userId);
 
-    bool CheckMultiAppFormVersionCode(const FormRecord &formRecord);
+    bool AllowPreLoad(const FormRecord &formRecord, const Want &want);
 
     bool GetFRSDiedInLowMemoryByUid(int32_t userId);
 

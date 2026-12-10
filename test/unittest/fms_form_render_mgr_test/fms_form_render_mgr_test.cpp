@@ -905,18 +905,128 @@ HWTEST_F(FormRenderMgrTest, OnUnlock_001, TestSize.Level0)
 }
 
 /**
- * @tc.name: CheckMultiAppFormVersionCode_001
- * @tc.desc: Test CheckMultiAppFormVersionCode with empty bundleName returns false.
+ * @tc.name: AllowPreLoad_001
+ * @tc.desc: Test AllowPreLoad with non-system app returns false even if home page flag is set.
  * @tc.type: FUNC
  */
-HWTEST_F(FormRenderMgrTest, CheckMultiAppFormVersionCode_001, TestSize.Level0)
+HWTEST_F(FormRenderMgrTest, AllowPreLoad_001, TestSize.Level0)
 {
-    GTEST_LOG_(INFO) << "CheckMultiAppFormVersionCode_001 start";
+    GTEST_LOG_(INFO) << "AllowPreLoad_001 start";
     FormRenderMgr formRenderMgr;
     FormRecord formRecord;
-    formRecord.bundleName = "";
+    formRecord.bundleName = "com.example.form";
+    formRecord.formId = 1;
     formRecord.isSystemApp = false;
-    EXPECT_FALSE(formRenderMgr.CheckMultiAppFormVersionCode(formRecord));
-    GTEST_LOG_(INFO) << "CheckMultiAppFormVersionCode_001 end";
+    Want want;
+    want.SetParam(Constants::FORM_PRELOAD_KEY, true);
+    EXPECT_FALSE(formRenderMgr.AllowPreLoad(formRecord, want));
+    GTEST_LOG_(INFO) << "AllowPreLoad_001 end";
+}
+
+/**
+ * @tc.name: AllowPreLoad_002
+ * @tc.desc: Test AllowPreLoad with system app but no home page flag returns false.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FormRenderMgrTest, AllowPreLoad_002, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "AllowPreLoad_002 start";
+    FormRenderMgr formRenderMgr;
+    FormRecord formRecord;
+    formRecord.bundleName = "com.example.form";
+    formRecord.formId = 1;
+    formRecord.isSystemApp = true;
+    Want want;
+    EXPECT_FALSE(formRenderMgr.AllowPreLoad(formRecord, want));
+    GTEST_LOG_(INFO) << "AllowPreLoad_002 end";
+}
+
+/**
+ * @tc.name: AllowPreLoad_003
+ * @tc.desc: Test AllowPreLoad with system app and home page flag returns true.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FormRenderMgrTest, AllowPreLoad_003, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "AllowPreLoad_003 start";
+    FormRenderMgr formRenderMgr;
+    FormRecord formRecord;
+    formRecord.bundleName = "com.example.form";
+    formRecord.formId = 1;
+    formRecord.isSystemApp = true;
+    Want want;
+    want.SetParam(Constants::FORM_PRELOAD_KEY, true);
+    EXPECT_TRUE(formRenderMgr.AllowPreLoad(formRecord, want));
+    GTEST_LOG_(INFO) << "AllowPreLoad_003 end";
+}
+
+/**
+ * @tc.name: PreloadWithoutUnlock_001
+ * @tc.desc: RenderForm before unlock with system app home page form sets
+ *           FORM_RENDER_WITHOUT_UNLOCK_STATE in the render want.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FormRenderMgrTest, PreloadWithoutUnlock_001, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "PreloadWithoutUnlock_001 start";
+    FormRenderMgr formRenderMgr;
+    FormRecord formRecord;
+    formRecord.uiSyntax = FormType::ETS;
+    formRecord.formId = 1;
+    formRecord.userId = Constants::INVALID_USER_ID;
+    formRecord.isSystemApp = true;
+    Want want;
+    want.SetParam(Constants::FORM_PRELOAD_KEY, true);
+    WantParams wantParams = want.GetParams();
+    sptr<IRemoteObject> hostToken = nullptr;
+    EXPECT_EQ(ERR_OK, formRenderMgr.RenderForm(formRecord, wantParams, hostToken));
+    EXPECT_TRUE(GetLastRenderFormWant().GetBoolParam(Constants::FORM_RENDER_WITHOUT_UNLOCK_STATE, false));
+    GTEST_LOG_(INFO) << "PreloadWithoutUnlock_001 end";
+}
+
+/**
+ * @tc.name: PreloadWithoutUnlock_002
+ * @tc.desc: RenderForm before unlock without home page flag does not set
+ *           FORM_RENDER_WITHOUT_UNLOCK_STATE.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FormRenderMgrTest, PreloadWithoutUnlock_002, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "PreloadWithoutUnlock_002 start";
+    FormRenderMgr formRenderMgr;
+    FormRecord formRecord;
+    formRecord.uiSyntax = FormType::ETS;
+    formRecord.formId = 1;
+    formRecord.userId = Constants::INVALID_USER_ID;
+    formRecord.isSystemApp = true;
+    WantParams wantParams;
+    sptr<IRemoteObject> hostToken = nullptr;
+    EXPECT_EQ(ERR_OK, formRenderMgr.RenderForm(formRecord, wantParams, hostToken));
+    EXPECT_FALSE(GetLastRenderFormWant().GetBoolParam(Constants::FORM_RENDER_WITHOUT_UNLOCK_STATE, false));
+    GTEST_LOG_(INFO) << "PreloadWithoutUnlock_002 end";
+}
+
+/**
+ * @tc.name: PreloadWithoutUnlock_003
+ * @tc.desc: RenderForm before unlock with home page flag but non-system app
+ *           does not set FORM_RENDER_WITHOUT_UNLOCK_STATE.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FormRenderMgrTest, PreloadWithoutUnlock_003, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "PreloadWithoutUnlock_003 start";
+    FormRenderMgr formRenderMgr;
+    FormRecord formRecord;
+    formRecord.uiSyntax = FormType::ETS;
+    formRecord.formId = 1;
+    formRecord.userId = Constants::INVALID_USER_ID;
+    formRecord.isSystemApp = false;
+    Want want;
+    want.SetParam(Constants::FORM_PRELOAD_KEY, true);
+    WantParams wantParams = want.GetParams();
+    sptr<IRemoteObject> hostToken = nullptr;
+    EXPECT_EQ(ERR_OK, formRenderMgr.RenderForm(formRecord, wantParams, hostToken));
+    EXPECT_FALSE(GetLastRenderFormWant().GetBoolParam(Constants::FORM_RENDER_WITHOUT_UNLOCK_STATE, false));
+    GTEST_LOG_(INFO) << "PreloadWithoutUnlock_003 end";
 }
 }

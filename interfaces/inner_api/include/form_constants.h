@@ -426,6 +426,8 @@ namespace Constants {
     constexpr const char FORM_RENDER_STATE[] = "ohos.extra.param.key.form_render_state";
     // The state of whether the ArkTs card can be rendered without being unlocked
     constexpr const char FORM_RENDER_WITHOUT_UNLOCK_STATE[] = "ohos.extra.param.key.form_render_without_unlock_state";
+    // Whether the form can be preloaded before unlock, set by the form host in the add-form want.
+    constexpr const char* FORM_PRELOAD_KEY = "ohos.extra.param.key.form_preload";
 
     //CallEvent
     constexpr const char* FORM_CALL_EVENT_PARAMS = "params";

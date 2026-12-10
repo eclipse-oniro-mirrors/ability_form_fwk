@@ -121,20 +121,10 @@ public:
     ErrCode UpdateFormVersionCode();
 
     /**
-     * @brief Get multi app version code of form from DB.
-     * @param bundleName Bundlename.
-     * @param versionCode version code.
-     * @return Returns ERR_OK on success, others on failure.
+     * @brief Delete expired form data records, e.g. multi app form version codes left by
+     *        the reverted preload feature. Idempotent, extend for new expired-record sweeps.
      */
-    ErrCode GetMultiAppFormVersionCode(const std::string &bundleName, std::string &versionCode);
-
-    /**
-     * @brief Save or update the multi app version code of form in DB.
-     * @param bundleName Bundlename.
-     * @param versionCode version code.
-     * @return Returns ERR_OK on success, others on failure.
-     */
-    ErrCode UpdateMultiAppFormVersionCode(const std::string &bundleName, const std::string &versionCode);
+    void DeleteExpiredFormData();
 private:
     void SaveEntries(const std::unordered_map<std::string, std::string> &value,
         std::vector<InnerFormInfo> &innerFormInfos);

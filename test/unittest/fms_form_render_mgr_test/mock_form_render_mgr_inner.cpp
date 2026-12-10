@@ -24,6 +24,7 @@ namespace {
     bool g_mockStopRenderingForm = true;
     bool g_mockReleaseRenderer = true;
     bool g_mockAddConnection = true;
+    OHOS::AAFwk::Want g_lastRenderFormWant;
 }
 
 void MockRenderForm(bool mockRet)
@@ -57,10 +58,16 @@ namespace AppExecFwk {
 ErrCode FormRenderMgrInner::RenderForm(
     const FormRecord &formRecord, Want &want, const sptr<IRemoteObject> &hostToken)
 {
+    g_lastRenderFormWant = want;
     if (g_mockRenderForm) {
         return ERR_OK;
     }
     return ERR_APPEXECFWK_FORM_INVALID_PARAM;
+}
+
+OHOS::AAFwk::Want GetLastRenderFormWant()
+{
+    return g_lastRenderFormWant;
 }
 
 ErrCode FormRenderMgrInner::UpdateRenderingForm(FormRecord &formRecord, const FormProviderData &formProviderData,
