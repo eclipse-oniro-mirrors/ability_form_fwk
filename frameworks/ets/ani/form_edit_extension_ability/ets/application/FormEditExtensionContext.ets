@@ -100,6 +100,7 @@ export default class FormEditExtensionContext extends UIExtensionContext {
 
   async setWindowBackgroundColor(color: string): Promise<void> {
     if (!isValidColorFormat(color)) {
+      console.error(`errorCode: ${ERROR_CODE_INVALID_COLOR_VALUE}, errorMsg: ${ERROR_MSG_INVALID_COLOR_VALUE}: ${color}`);
       throw { code: ERROR_CODE_INVALID_COLOR_VALUE, message: ERROR_MSG_INVALID_COLOR_VALUE } as BusinessError;
     }
     await taskpool.execute((): void => {
