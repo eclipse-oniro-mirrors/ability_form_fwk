@@ -129,7 +129,15 @@ void FormDbCache::DeleteFormInfoByBundleName(const std::string &bundleName, cons
 {
     HILOG_INFO("bundleName:%{public}s,appIndex:%{public}d", bundleName.c_str(), appIndex);
     GetFormDBInfoCacheByBundleName(bundleName, userId, removedDBForms);
-    if (appIndex != Constants::MAIN_APP_INDEX) {
+    if (appIndex == Constants::MAIN_APP_INDEX) {
+        removedDBForms.erase(std::remove_if(removedDBForms.begin(), removedDBForms.end(),
+            [appIndex](const FormDBInfo &info) { return info.appIndex >= FormBmsHelper::SECOND_MODE_INDEX; }),
+            removedDBForms.end());
+    } else if (appIndex == FormBmsHelper::SECOND_MODE_INDEX) {
+        removedDBForms.erase(std::remove_if(removedDBForms.begin(), removedDBForms.end(),
+            [appIndex](const FormDBInfo &info) { return info.appIndex < FormBmsHelper::SECOND_MODE_INDEX; }),
+            removedDBForms.end());
+    } else {
         removedDBForms.erase(std::remove_if(removedDBForms.begin(), removedDBForms.end(),
             [appIndex](const FormDBInfo &info) { return info.appIndex != appIndex; }),
             removedDBForms.end());

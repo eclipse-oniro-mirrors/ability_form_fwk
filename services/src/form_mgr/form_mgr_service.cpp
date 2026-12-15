@@ -115,7 +115,7 @@ const bool REGISTER_RESULT =
     SystemAbility::MakeAndRegisterAbility(DelayedSingleton<FormMgrService>::GetInstance().get());
 
 constexpr int32_t FORM_CON_NET_MAX = 100;
-
+constexpr const char *COMMON_EVENT_CUSTOM_HYBRID_PAD_MODE_CHANGE = "CUSTOM_HYBRID_PAD_MODE_CHANGE";
 FormMgrService::FormMgrService()
     : SystemAbility(FORM_MGR_SERVICE_ID, true),
       state_(ServiceRunningState::STATE_NOT_START),
@@ -241,7 +241,9 @@ void FormMgrService::ReportAddFormEvent(const int64_t formId, const Want &want)
     eventInfo.abilityName = want.GetElement().GetAbilityName();
     eventInfo.formDimension = static_cast<int64_t>(want.GetIntParam(Constants::PARAM_FORM_DIMENSION_KEY, 0));
     int32_t userId = FormUtil::GetCallerUserId(IPCSkeleton::GetCallingUid());
-    eventInfo.isDistributedForm = FormDistributedMgr::GetInstance().IsBundleDistributed(eventInfo.bundleName, userId);
+    int32_t appIndex = FormInfoMgr::GetInstance().GetBundleAppIndex(eventInfo.bundleName);
+    eventInfo.isDistributedForm = FormDistributedMgr::GetInstance().IsBundleDistributed(
+        eventInfo.bundleName, userId, appIndex);
     int ret = FormBmsHelper::GetInstance().GetCallerBundleName(eventInfo.hostBundleName);
     if (ret != ERR_OK || eventInfo.hostBundleName.empty()) {
         HILOG_ERROR("cannot get host bundle name by uid");
@@ -820,6 +822,7 @@ void FormMgrService::SubscribeSystemEvents()
             matchingSkills.AddEvent(EventFwk::CommonEventSupport::COMMON_EVENT_SCREEN_ON);
             matchingSkills.AddEvent(EventFwk::CommonEventSupport::COMMON_EVENT_USER_STOPPED);
             matchingSkills.AddEvent(EventFwk::CommonEventSupport::COMMON_EVENT_USER_STARTED);
+            matchingSkills.AddEvent(COMMON_EVENT_CUSTOM_HYBRID_PAD_MODE_CHANGE);
             // init TimerReceiver
             EventFwk::CommonEventSubscribeInfo subscribeInfo(matchingSkills);
             subscribeInfo.SetThreadMode(EventFwk::CommonEventSubscribeInfo::COMMON);

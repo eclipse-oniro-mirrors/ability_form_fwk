@@ -368,8 +368,10 @@ ErrCode FormCommonAdapter::CreateFormItemInfo(const BundleInfo& bundleInfo,
         }
     }
     int32_t userId = GetCallingUserId();
-    itemInfo.SetDistributedForm(FormDistributedMgr::GetInstance().IsBundleDistributed(bundleInfo.name, userId));
-    itemInfo.SetUiModuleName(FormDistributedMgr::GetInstance().GetUiModuleName(bundleInfo.name, userId));
+    itemInfo.SetDistributedForm(FormDistributedMgr::GetInstance().IsBundleDistributed(bundleInfo.name, userId,
+        bundleInfo.appIndex));
+    itemInfo.SetUiModuleName(FormDistributedMgr::GetInstance().GetUiModuleName(bundleInfo.name, userId,
+        bundleInfo.appIndex));
     SetFormItemInfoParams(bundleInfo, formInfo, itemInfo);
     itemInfo.SetIsTemplateForm(formInfo.isTemplateForm);
     AlignCloneProviderUid(itemInfo);

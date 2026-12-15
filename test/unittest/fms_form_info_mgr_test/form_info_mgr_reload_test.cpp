@@ -189,8 +189,8 @@ HWTEST_F(FormInfoMgrTest, FormInfoMgr_ClearReloadUserId_0100, TestSize.Level1)
 HWTEST_F(FormInfoMgrTest, FormInfoMgr_ClassifyBundles_0100, TestSize.Level1)
 {
     GTEST_LOG_(INFO) << "FormInfoMgr_ClassifyBundles_0100 start";
-    std::unordered_map<std::string, std::uint32_t> bundleVersionMap = {
-        {"com.test.bundleA", 1}, {"com.test.bundleB", 2}, {"com.test.bundleC", 3}};
+    std::unordered_map<std::string, std::pair<int32_t, std::uint32_t>> bundleVersionMap = {
+        {"com.test.bundleA", {0, 1}}, {"com.test.bundleB", {0, 2} }, {"com.test.bundleC", {0, 3} }};
     auto result = FormInfoMgr::GetInstance().ClassifyBundles(false, USER_ID, bundleVersionMap);
     EXPECT_EQ(3, static_cast<int>(result.newBundles.size()));
     EXPECT_EQ(0, static_cast<int>(result.updateBundles.size()));
@@ -216,7 +216,8 @@ HWTEST_F(FormInfoMgrTest, FormInfoMgr_ClassifyBundles_0200, TestSize.Level1)
     bundleFormInfo->formInfoStorages_.emplace_back(formInfoStorage);
     FormInfoMgr::GetInstance().bundleFormInfoMap_.clear();
     FormInfoMgr::GetInstance().bundleFormInfoMap_[FORM_BUNDLE_NAME_TEST] = bundleFormInfo;
-    std::unordered_map<std::string, std::uint32_t> bundleVersionMap = {{FORM_BUNDLE_NAME_TEST, 5}};
+    std::unordered_map<std::string, std::pair<int32_t, std::uint32_t>> bundleVersionMap =
+        {{FORM_BUNDLE_NAME_TEST, {0, 5}}};
     auto result = FormInfoMgr::GetInstance().ClassifyBundles(false, USER_ID, bundleVersionMap);
     EXPECT_EQ(0, static_cast<int>(result.TotalWorkload()));
     GTEST_LOG_(INFO) << "FormInfoMgr_ClassifyBundles_0200 end";
@@ -239,7 +240,8 @@ HWTEST_F(FormInfoMgrTest, FormInfoMgr_ClassifyBundles_0300, TestSize.Level0)
     bundleFormInfo->formInfoStorages_.emplace_back(formInfoStorage);
     FormInfoMgr::GetInstance().bundleFormInfoMap_.clear();
     FormInfoMgr::GetInstance().bundleFormInfoMap_[FORM_BUNDLE_NAME_TEST] = bundleFormInfo;
-    std::unordered_map<std::string, std::uint32_t> bundleVersionMap = {{FORM_BUNDLE_NAME_TEST, 2}};
+    std::unordered_map<std::string, std::pair<int32_t, std::uint32_t>> bundleVersionMap =
+        {{FORM_BUNDLE_NAME_TEST, {0, 2}}};
     auto result = FormInfoMgr::GetInstance().ClassifyBundles(false, USER_ID, bundleVersionMap);
     EXPECT_EQ(1, static_cast<int>(result.updateBundles.size()));
     EXPECT_EQ(FORM_BUNDLE_NAME_TEST, result.updateBundles[0]);
@@ -263,7 +265,7 @@ HWTEST_F(FormInfoMgrTest, FormInfoMgr_ClassifyBundles_0400, TestSize.Level0)
     FormInfoMgr::GetInstance().bundleFormInfoMap_[FORM_BUNDLE_NAME_TEST] = bundleFormInfo;
     EXPECT_CALL(*MockFormBmsHelper::obj, GetBundleInfoByFlags(_, _, _, _)).Times(1)
         .WillOnce(Return(false));
-    std::unordered_map<std::string, std::uint32_t> bundleVersionMap;
+    std::unordered_map<std::string, std::pair<int32_t, std::uint32_t>> bundleVersionMap;
     auto result = FormInfoMgr::GetInstance().ClassifyBundles(false, USER_ID, bundleVersionMap);
     EXPECT_EQ(1, static_cast<int>(result.removeBundles.size()));
     EXPECT_EQ(FORM_BUNDLE_NAME_TEST, result.removeBundles[0]);
@@ -294,7 +296,7 @@ HWTEST_F(FormInfoMgrTest, FormInfoMgr_ClassifyBundles_0500, TestSize.Level1)
     bundleInfo.hapModuleInfos.emplace_back(hapModuleInfo);
     EXPECT_CALL(*MockFormBmsHelper::obj, GetBundleInfoByFlags(_, _, _, _)).Times(1)
         .WillOnce(DoAll(SetArgReferee<3>(bundleInfo), Return(true)));
-    std::unordered_map<std::string, std::uint32_t> bundleVersionMap;
+    std::unordered_map<std::string, std::pair<int32_t, std::uint32_t>> bundleVersionMap;
     auto result = FormInfoMgr::GetInstance().ClassifyBundles(false, USER_ID, bundleVersionMap);
     EXPECT_EQ(0, static_cast<int>(result.TotalWorkload()));
     GTEST_LOG_(INFO) << "FormInfoMgr_ClassifyBundles_0500 end";
@@ -319,7 +321,7 @@ HWTEST_F(FormInfoMgrTest, FormInfoMgr_ClassifyBundles_0510, TestSize.Level1)
     BundleInfo bundleInfo;
     EXPECT_CALL(*MockFormBmsHelper::obj, GetBundleInfoByFlags(_, _, _, _)).Times(1)
         .WillOnce(DoAll(SetArgReferee<3>(bundleInfo), Return(true)));
-    std::unordered_map<std::string, std::uint32_t> bundleVersionMap;
+    std::unordered_map<std::string, std::pair<int32_t, std::uint32_t>> bundleVersionMap;
     auto result = FormInfoMgr::GetInstance().ClassifyBundles(false, USER_ID, bundleVersionMap);
     EXPECT_EQ(1, static_cast<int>(result.removeBundles.size()));
     EXPECT_EQ(FORM_BUNDLE_NAME_TEST, result.removeBundles[0]);
@@ -344,7 +346,8 @@ HWTEST_F(FormInfoMgrTest, FormInfoMgr_ClassifyBundles_0600, TestSize.Level1)
     bundleFormInfo->formInfoStorages_.emplace_back(formInfoStorage);
     FormInfoMgr::GetInstance().bundleFormInfoMap_.clear();
     FormInfoMgr::GetInstance().bundleFormInfoMap_[FORM_BUNDLE_NAME_TEST] = bundleFormInfo;
-    std::unordered_map<std::string, std::uint32_t> bundleVersionMap = {{FORM_BUNDLE_NAME_TEST, 5}};
+    std::unordered_map<std::string, std::pair<int32_t, std::uint32_t>> bundleVersionMap =
+        {{FORM_BUNDLE_NAME_TEST, {0, 5}}};
     auto result = FormInfoMgr::GetInstance().ClassifyBundles(true, USER_ID, bundleVersionMap);
     EXPECT_EQ(1, static_cast<int>(result.updateBundles.size()));
     GTEST_LOG_(INFO) << "FormInfoMgr_ClassifyBundles_0600 end";
@@ -387,8 +390,8 @@ HWTEST_F(FormInfoMgrTest, FormInfoMgr_ClassifyBundles_0700, TestSize.Level1)
     FormInfoMgr::GetInstance().bundleFormInfoMap_["com.test.keep"] = keepPtr;
 
     EXPECT_CALL(*MockFormBmsHelper::obj, GetBundleInfoByFlags(_, _, _, _)).WillRepeatedly(Return(false));
-    std::unordered_map<std::string, std::uint32_t> bundleVersionMap = {
-        {"com.test.update", 2}, {"com.test.keep", 5}, {"com.test.new", 9}};
+    std::unordered_map<std::string, std::pair<int32_t, std::uint32_t>> bundleVersionMap = {
+        {"com.test.update", {0, 2}}, {"com.test.keep", {0, 5}}, {"com.test.new", {0, 9}}};
     auto result = FormInfoMgr::GetInstance().ClassifyBundles(false, USER_ID, bundleVersionMap);
     EXPECT_EQ(1, static_cast<int>(result.updateBundles.size()));
     EXPECT_EQ(1, static_cast<int>(result.removeBundles.size()));

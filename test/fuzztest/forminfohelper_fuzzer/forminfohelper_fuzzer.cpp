@@ -84,8 +84,8 @@ static void TestFormInfoLoadAPIs(FuzzedDataProvider &fdp)
     bool hasDistributedForm = fdp.ConsumeBool();
     FormInfoHelper::PrintLoadStageFormConfigInfo(formInfo, hasDistributedForm);
     FormInfoHelper::SetDistributedBundleStatus(userId, fdp.ConsumeRandomLengthString(MAX_STR_LEN),
-        fdp.ConsumeRandomLengthString(MAX_STR_LEN), fdp.ConsumeRandomLengthString(MAX_STR_LEN),
-        hasDistributedForm);
+        fdp.ConsumeRandomLengthString(MAX_STR_LEN), fdp.ConsumeRandomLengthString(MAX_STR_LEN), hasDistributedForm,
+        fdp.ConsumeIntegral<int32_t>());
 }
 
 static void TestFormInfoUpdateAPIs(FuzzedDataProvider &fdp)

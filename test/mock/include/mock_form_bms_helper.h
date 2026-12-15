@@ -56,6 +56,8 @@ public:
         std::vector<FormInfo> &formInfos) = 0;
     virtual ErrCode GetAppProvisionInfo(const std::string &bundleName, int32_t userId,
         AppProvisionInfo &appProvisionInfo) = 0;
+    virtual void UpdateDeviceMode() = 0;
+    virtual bool IsSecondaryMode() = 0;
 };
 
 class MockFormBmsHelper : public AbstractMockFormBmsHelper {
@@ -86,6 +88,8 @@ public:
         bool(const std::string &bundleName, const std::string &moduleName, std::vector<FormInfo> &formInfos));
     MOCK_METHOD3(GetAppProvisionInfo,
         ErrCode(const std::string &bundleName, int32_t userId, AppProvisionInfo &appProvisionInfo));
+    MOCK_METHOD0(UpdateDeviceMode, void());
+    MOCK_METHOD0(IsSecondaryMode, bool());
 };
 }  // namespace AppExecFwk
 }  // namespace OHOS

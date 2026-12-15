@@ -44,13 +44,17 @@ ErrCode BundleFormInfo::InitFromJson(const std::string &formInfoStoragesJson)
     }
     std::unique_lock<std::shared_timed_mutex> guard(formInfosMutex_);
     auto formInfoStorages = jsonObject.get<std::vector<AAFwk::FormInfoStorage>>();
+    isDifferentPackage_ = false;
     for (auto &parentItem : formInfoStorages) {
+        if (parentItem.appIndex == FormBmsHelper::SECOND_MODE_INDEX) {
+            isDifferentPackage_ = true;
+        }
         for (auto &childItem : parentItem.formInfos) {
-            bool isBundleDistributed =
-                FormDistributedMgr::GetInstance().IsBundleDistributed(bundleName_, parentItem.userId);
+            bool isBundleDistributed = FormDistributedMgr::GetInstance().IsBundleDistributed(
+                bundleName_, parentItem.userId, parentItem.appIndex);
             if (isBundleDistributed) {
-                std::string uiModuleName =
-                    FormDistributedMgr::GetInstance().GetUiModuleName(bundleName_, parentItem.userId);
+                std::string uiModuleName = FormDistributedMgr::GetInstance().GetUiModuleName(
+                    bundleName_, parentItem.userId, parentItem.appIndex);
                 childItem.customizeDatas.push_back({ Constants::DISTRIBUTE_FORM_MODULE, uiModuleName });
             }
         }
@@ -59,40 +63,51 @@ ErrCode BundleFormInfo::InitFromJson(const std::string &formInfoStoragesJson)
     return ERR_OK;
 }
 
-ErrCode BundleFormInfo::MergeStaticFormInfosLocked(std::vector<FormInfo> &formInfos, int32_t userId)
+ErrCode BundleFormInfo::MergeStaticFormInfosLocked(FormInfoByAppIndex &formInfos, int32_t userId)
 {
-    if (!formInfos.empty()) {
+    if (!formInfos.second.empty()) {
         std::vector<FormDBInfo> formDBInfos;
         std::vector<FormInfo> finalFormInfos;
-        FormDbCache::GetInstance().GetAllFormDBInfoByBundleName(bundleName_, userId, formDBInfos);
-        HandleFormInfosMaxLimit(formInfos, finalFormInfos, formDBInfos);
+        FormDbCache::GetInstance().GetAllFormDBInfoByBundleName(bundleName_, userId, formDBInfos, formInfos.first);
+        HandleFormInfosMaxLimit(formInfos.second, finalFormInfos, formDBInfos);
         bool findUser = false;
         for (auto item = formInfoStorages_.begin(); item != formInfoStorages_.end(); ++item) {
-            // Update all user's formInfos
-            HILOG_DEBUG("Update formInfos,user:%{public}d", item->userId);
-            item->formInfos = finalFormInfos;
-            findUser = findUser || (item->userId == userId);
+            // Update the storage matching both userId and appIndex; other instances stay intact.
+            HILOG_DEBUG("Update formInfos, user:%{public}d, appIndex:%{public}d", item->userId, item->appIndex);
+            if (item->appIndex == formInfos.first && item->userId == userId) {
+                item->formInfos = finalFormInfos;
+                findUser = true;
+            }
         }
         if (!findUser) {
-            HILOG_DEBUG("Add new userId,user:%{public}d", userId);
-            formInfoStorages_.emplace_back(userId, finalFormInfos);
+            HILOG_DEBUG("Add new userId, user:%{public}d, appIndex:%{public}d", userId, formInfos.first);
+            formInfoStorages_.emplace_back(userId, finalFormInfos, formInfos.first);
         }
         return ERR_OK;
     }
 
-    bool IsBundleDistributed = FormDistributedMgr::GetInstance().IsBundleDistributed(bundleName_, userId);
-    HILOG_INFO("The new package of %{public}s does not contain a card,IsBundleDistributed:%{public}d",
-        bundleName_.c_str(), IsBundleDistributed);
+    bool isBundleDistributed = FormDistributedMgr::GetInstance().IsBundleDistributed(
+        bundleName_, userId, formInfos.first);
+    HILOG_INFO("The new package of %{public}s does not contain a card, isBundleDistributed:%{public}d.",
+        bundleName_.c_str(), isBundleDistributed);
     if (IsBundleDistributed) {
-        ClearDistributedFormInfos(userId);
+        ClearDistributedFormInfos(userId, formInfos.first);
     } else {
-        HILOG_INFO("clear normal app formInfos,bundleName:%{public}s", bundleName_.c_str());
-        formInfoStorages_.clear();
+        // New version has no forms: drop only this instance's storage, keep other instances.
+        HILOG_INFO("clear normal app formInfos, bundleName: %{public}s, appIndex: %{public}d",
+            bundleName_.c_str(), formInfos.first);
+        for (auto item = formInfoStorages_.begin(); item != formInfoStorages_.end();) {
+            if (item->userId == userId && item->appIndex == formInfos.first) {
+                item = formInfoStorages_.erase(item);
+            } else {
+                ++item;
+            }
+        }
     }
     return ERR_OK;
 }
 
-ErrCode BundleFormInfo::UpdateStaticFormInfos(std::vector<FormInfo> &formInfos, int32_t userId)
+ErrCode BundleFormInfo::UpdateStaticFormInfos(FormInfoByAppIndex &formInfos, int32_t userId)
 {
     HILOG_INFO("[%{public}s]userId is %{public}d", __FUNCTION__, userId);
     std::unique_lock<std::shared_timed_mutex> guard(formInfosMutex_);
@@ -103,7 +118,7 @@ ErrCode BundleFormInfo::UpdateStaticFormInfos(std::vector<FormInfo> &formInfos, 
     return UpdateFormInfoStorageLocked();
 }
 
-ErrCode BundleFormInfo::UpdateStaticFormInfosBatch(std::vector<FormInfo> &formInfos, int32_t userId,
+ErrCode BundleFormInfo::UpdateStaticFormInfosBatch(FormInfoByAppIndex &formInfos, int32_t userId,
     std::string &formInfoStoragesJson, bool &needRemoveStorage)
 {
     HILOG_INFO("[%{public}s]userId is %{public}d", __FUNCTION__, userId);
@@ -126,12 +141,12 @@ ErrCode BundleFormInfo::UpdateStaticFormInfosBatch(std::vector<FormInfo> &formIn
     return ERR_OK;
 }
 
-ErrCode BundleFormInfo::Remove(int32_t userId)
+ErrCode BundleFormInfo::Remove(int32_t userId, int32_t appIndex)
 {
     HILOG_INFO("[%{public}s]userId is %{public}d", __FUNCTION__, userId);
     std::unique_lock<std::shared_timed_mutex> guard(formInfosMutex_);
     for (auto item = formInfoStorages_.begin(); item != formInfoStorages_.end();) {
-        if (item->userId == userId) {
+        if (item->userId == userId && item->appIndex == appIndex) {
             item = formInfoStorages_.erase(item);
         } else {
             ++item;
@@ -142,10 +157,11 @@ ErrCode BundleFormInfo::Remove(int32_t userId)
 
 ErrCode BundleFormInfo::AddDynamicFormInfo(const FormInfo &formInfo, int32_t userId)
 {
-    HILOG_INFO("[%{public}s]userId is %{public}d", __FUNCTION__, userId);
+    int32_t appIndex = GetCurrentAppIndex();
+    HILOG_INFO("[%{public}s]userId is %{public}d, appIndex:%{public}d", __FUNCTION__, userId, appIndex);
     std::unique_lock<std::shared_timed_mutex> guard(formInfosMutex_);
     for (auto &formInfoStorage : formInfoStorages_) {
-        if (formInfoStorage.userId != userId) {
+        if (formInfoStorage.userId != userId || formInfoStorage.appIndex != appIndex) {
             continue;
         }
         bool isSame = false;
@@ -166,7 +182,7 @@ ErrCode BundleFormInfo::AddDynamicFormInfo(const FormInfo &formInfo, int32_t use
     // no match user id
     std::vector<FormInfo> formInfos;
     formInfos.push_back(formInfo);
-    formInfoStorages_.emplace_back(userId, formInfos);
+    formInfoStorages_.emplace_back(userId, formInfos, appIndex);
     return UpdateFormInfoStorageLocked();
 }
 
@@ -175,8 +191,9 @@ ErrCode BundleFormInfo::RemoveDynamicFormInfo(const std::string &moduleName, con
 {
     HILOG_INFO("[%{public}s]userId is %{public}d", __FUNCTION__, userId);
     std::unique_lock<std::shared_timed_mutex> guard(formInfosMutex_);
+    int32_t appIndex = GetCurrentAppIndex();
     for (auto &formInfoStorage : formInfoStorages_) {
-        if (formInfoStorage.userId != userId) {
+        if (formInfoStorage.userId != userId || formInfoStorage.appIndex != appIndex) {
             continue;
         }
         for (auto item = formInfoStorage.formInfos.begin(); item != formInfoStorage.formInfos.end();) {
@@ -199,10 +216,11 @@ ErrCode BundleFormInfo::RemoveDynamicFormInfo(const std::string &moduleName, con
 ErrCode BundleFormInfo::RemoveAllDynamicFormsInfo(int32_t userId)
 {
     HILOG_INFO("[%{public}s]userId is %{public}d", __FUNCTION__, userId);
+    int32_t appIndex = GetCurrentAppIndex();
     std::unique_lock<std::shared_timed_mutex> guard(formInfosMutex_);
     int32_t numRemoved = 0;
     for (auto &formInfoStorage : formInfoStorages_) {
-        if (formInfoStorage.userId != userId) {
+        if (formInfoStorage.userId != userId || formInfoStorage.appIndex != appIndex) {
             continue;
         }
         for (auto item = formInfoStorage.formInfos.begin(); item != formInfoStorage.formInfos.end();) {
@@ -230,9 +248,13 @@ bool BundleFormInfo::Empty() const
 
 ErrCode BundleFormInfo::GetAllFormsInfo(std::vector<FormInfo> &formInfos, int32_t userId)
 {
-    HILOG_DEBUG("[%{public}s]begin", __FUNCTION__);
+    int32_t appIndex = GetCurrentAppIndex();
+    HILOG_DEBUG("[%{public}s]begin,currentAppIndex:%{public}d", __FUNCTION__, appIndex);
     std::shared_lock<std::shared_timed_mutex> guard(formInfosMutex_);
     for (const auto &item : formInfoStorages_) {
+        if (item.appIndex != appIndex) {
+            continue;
+        }
         item.GetAllFormsInfo(userId, formInfos);
     }
     return ERR_OK;
@@ -240,20 +262,27 @@ ErrCode BundleFormInfo::GetAllFormsInfo(std::vector<FormInfo> &formInfos, int32_
 
 ErrCode BundleFormInfo::GetAllTemplateFormsInfo(std::vector<FormInfo> &formInfos, int32_t userId)
 {
-    HILOG_DEBUG("[%{public}s]begin", __FUNCTION__);
+    int32_t appIndex = GetCurrentAppIndex();
+    HILOG_DEBUG("[%{public}s]begin,currentAppIndex:%{public}d", __FUNCTION__, appIndex);
     std::shared_lock<std::shared_timed_mutex> guard(formInfosMutex_);
     for (const auto &item : formInfoStorages_) {
+        if (item.appIndex != appIndex) {
+            continue;
+        }
         item.GetAllTemplateFormsInfo(userId, formInfos);
     }
     return ERR_OK;
 }
 
-uint32_t BundleFormInfo::GetVersionCode(int32_t userId)
+uint32_t BundleFormInfo::GetVersionCode(int32_t userId, int32_t appIndex)
 {
     HILOG_DEBUG("[%{public}s]begin", __FUNCTION__);
     std::vector<FormInfo> formInfos;
     std::shared_lock<std::shared_timed_mutex> guard(formInfosMutex_);
     for (const auto &item : formInfoStorages_) {
+        if (item.appIndex != appIndex) {
+            continue;
+        }
         item.GetAllFormsInfo(userId, formInfos);
         for (const auto &info : formInfos) {
             if (info.versionCode != ERR_VERSION_CODE) {
@@ -267,8 +296,12 @@ uint32_t BundleFormInfo::GetVersionCode(int32_t userId)
 ErrCode BundleFormInfo::GetFormsInfoByModule(const std::string &moduleName, std::vector<FormInfo> &formInfos,
     int32_t userId)
 {
+    int32_t appIndex = GetCurrentAppIndex();
     std::shared_lock<std::shared_timed_mutex> guard(formInfosMutex_);
     for (const auto &item : formInfoStorages_) {
+        if (item.appIndex != appIndex) {
+            continue;
+        }
         item.GetFormsInfoByModule(userId, moduleName, formInfos);
     }
     return ERR_OK;
@@ -277,8 +310,12 @@ ErrCode BundleFormInfo::GetFormsInfoByModule(const std::string &moduleName, std:
 ErrCode BundleFormInfo::GetTemplateFormsInfoByModule(const std::string &moduleName, std::vector<FormInfo> &formInfos,
     int32_t userId)
 {
+    int32_t appIndex = GetCurrentAppIndex();
     std::shared_lock<std::shared_timed_mutex> guard(formInfosMutex_);
     for (const auto &item : formInfoStorages_) {
+        if (item.appIndex != appIndex) {
+            continue;
+        }
         item.GetTemplateFormsInfoByModule(userId, moduleName, formInfos);
     }
     return ERR_OK;
@@ -288,8 +325,12 @@ ErrCode BundleFormInfo::GetFormsInfoByFilter(
     const FormInfoFilter &filter, std::vector<FormInfo> &formInfos, int32_t userId)
 {
     HILOG_DEBUG("[%{public}s]begin", __FUNCTION__);
+    int32_t appIndex = GetCurrentAppIndex();
     std::shared_lock<std::shared_timed_mutex> guard(formInfosMutex_);
     for (const auto &item : formInfoStorages_) {
+        if (item.appIndex != appIndex) {
+            continue;
+        }
         item.GetFormsInfoByFilter(userId, filter, formInfos);
     }
     return ERR_OK;
@@ -367,7 +408,7 @@ void BundleFormInfo::GetAllUsedFormName(const std::vector<FormDBInfo> &formDBInf
     HILOG_INFO("used form num:%{public}zu", formDBNames.size());
 }
 
-void BundleFormInfo::ClearDistributedFormInfos(int32_t userId)
+void BundleFormInfo::ClearDistributedFormInfos(int32_t userId, int32_t appIndex)
 {
     BundleInfo bundleInfo;
     int32_t flag = static_cast<int32_t>(GetBundleInfoFlag::GET_BUNDLE_INFO_WITH_HAP_MODULE);
@@ -380,8 +421,15 @@ void BundleFormInfo::ClearDistributedFormInfos(int32_t userId)
         // install a part of distributed app package, do not clear for now
         return;
     }
-    HILOG_INFO("clear distributed app formInfos,bundleName:%{public}s", bundleName_.c_str());
-    formInfoStorages_.clear();
+    HILOG_INFO("clear distributed app formInfos, bundleName:%{public}s, appIndex:%{public}d",
+        bundleName_.c_str(), appIndex);
+    for (auto item = formInfoStorages_.begin(); item != formInfoStorages_.end();) {
+        if (item->userId == userId && item->appIndex == appIndex) {
+            item = formInfoStorages_.erase(item);
+        } else {
+            ++item;
+        }
+    }
 }
 
 bool BundleFormInfo::IsFormInfoMatched(const FormInfo &formInfo, const FormCustomConfig &config) const
@@ -430,6 +478,25 @@ void BundleFormInfo::UpdateFormShowConfigs(const std::vector<FormCustomConfig> &
     }
     HILOG_INFO("bundleName:%{public}s,config size:%{public}zu,matched config num:%{public}d",
         bundleName_.c_str(), configs.size(), matchedCount);
+}
+
+void BundleFormInfo::SetDifferentPackage(bool diffPackage)
+{
+    std::unique_lock<std::shared_timed_mutex> guard(formInfosMutex_);
+    if (!isDifferentPackage_ && diffPackage) {
+        isDifferentPackage_ = diffPackage;
+    }
+}
+
+int32_t BundleFormInfo::GetCurrentAppIndex()
+{
+    std::shared_lock<std::shared_timed_mutex> guard(formInfosMutex_);
+    bool isSecondaryMode = FormBmsHelper::GetInstance().IsSecondaryMode();
+    int32_t appIndex = 0;
+    if (isSecondaryMode && isDifferentPackage_) {
+        appIndex = FormBmsHelper::SECOND_MODE_INDEX;
+    }
+    return appIndex;
 }
 }  // namespace AppExecFwk
 }  // namespace OHOS

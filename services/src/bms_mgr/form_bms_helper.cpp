@@ -24,7 +24,6 @@
 #include "iservice_registry.h"
 #include "system_ability_definition.h"
 #include "parameter.h"
-#include <cstring>
 
 namespace OHOS {
 namespace AppExecFwk {
@@ -672,24 +671,21 @@ ErrCode FormBmsHelper::GetEnabledCloneIndex(int32_t userId, const std::string &b
 
 void FormBmsHelper::UpdateDeviceMode()
 {
-    constexpr int pcModeValueLen = 6; // strlen of false + 1
-    constexpr int pcModeKeyValueLen = 2; // strlen of "0" + 1
     constexpr const char *PAD_MODE = "0"; // PAD mode
     constexpr const char *PC_MODE = "1"; // PC mode
-    char value[pcModeValueLen] = {0};
-    GetParameter(PARAM_PC_MODE, "false", value, sizeof(value));
-    char dualMode[pcModeKeyValueLen] = {0};
-    GetParameter(DUAL_MODE_MAINMODE_PARAM_KEY, PAD_MODE, dualMode, sizeof(dualMode));
+    std::string value = OHOS::system::GetParameter(PARAM_PC_MODE, "false");
+    std::string dualMode = OHOS::system::GetParameter(DUAL_MODE_MAINMODE_PARAM_KEY, PAD_MODE);
     std::lock_guard<std::mutex> lock(deviceModeMutex_);
-    std::string currentMode = (strcmp(value, "true") == 0) ? PC_MODE : PAD_MODE;
-    isSecondMode_ = (currentMode != dualMode);
-    HILOG_INFO("UpdateDeviceMode currentMode:%{public}s", isSecondMode_ ? "secondMode" : "mainMode");
+    std::string currentMode = value == "true" ? PC_MODE : PAD_MODE;
+    isSecondaryMode_ = (currentMode != dualMode);
+    HILOG_INFO("UpdateDeviceMode pcParam:%{public}s, dualMode:%{public}s, secondMode:%{public}d",
+        value.c_str(), dualMode.c_str(), isSecondaryMode_ ? 1 : 0);
 }
 
-bool FormBmsHelper::IsSecondMode()
+bool FormBmsHelper::IsSecondaryMode()
 {
     std::lock_guard<std::mutex> lock(deviceModeMutex_);
-    return isSecondMode_;
+    return isSecondaryMode_;
 }
 } // namespace AppExecFwk
 } // namespace OHOS

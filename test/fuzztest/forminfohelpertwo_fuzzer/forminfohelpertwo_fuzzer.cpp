@@ -89,7 +89,7 @@ static void ScenarioA(FuzzedDataProvider *fdp)
     // Call 1: empty bundleNames -> early INVALID_PARAM
     {
         std::vector<std::string> emptyNames;
-        std::unordered_map<std::string, std::vector<FormInfo>> formInfosMap;
+        std::unordered_map<std::string, FormInfoByAppIndex> formInfosMap;
         FormInfoHelper::LoadFormConfigInfoByBundleNames(emptyNames, userId, formInfosMap);
     }
 
@@ -100,7 +100,7 @@ static void ScenarioA(FuzzedDataProvider *fdp)
         for (int32_t i = 0; i < count; i++) {
             bundleNames.push_back(GenerateSafeString(fdp));
         }
-        std::unordered_map<std::string, std::vector<FormInfo>> formInfosMap;
+        std::unordered_map<std::string, FormInfoByAppIndex> formInfosMap;
         FormInfoHelper::LoadFormConfigInfoByBundleNames(bundleNames, userId, formInfosMap);
     }
 }
@@ -243,7 +243,7 @@ static void ScenarioE(FuzzedDataProvider *fdp)
     // Single-bundle LoadFormConfigInfoByBundleNames
     {
         std::vector<std::string> bundleNames = { GenerateSafeString(fdp) };
-        std::unordered_map<std::string, std::vector<FormInfo>> formInfosMap;
+        std::unordered_map<std::string, FormInfoByAppIndex> formInfosMap;
         FormInfoHelper::LoadFormConfigInfoByBundleNames(bundleNames, userId, formInfosMap);
     }
 

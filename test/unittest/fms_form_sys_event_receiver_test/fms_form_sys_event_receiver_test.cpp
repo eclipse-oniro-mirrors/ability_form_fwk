@@ -34,6 +34,9 @@
 #undef private
 #include "form_mgr_errors.h"
 #include "form_mgr/form_mgr_service.h"
+#include "common/util/form_util.h"
+#include <chrono>
+#include <thread>
 #include "common/timer_mgr/form_refresh_limiter.h"
 #include "common/event/system_event/form_sys_event_receiver.h"
 #include "if_system_ability_manager.h"
@@ -512,6 +515,136 @@ HWTEST_F(FmsFormSysEventReceiverTest, OnReceiveEvent_0010, TestSize.Level0)
     ClearFormRecord(formId);
 
     GTEST_LOG_(INFO) << "fms_form_sys_event_receiver_test_0010 end";
+}
+
+namespace {
+constexpr const char *CUSTOM_HYBRID_PAD_MODE_CHANGE_ACTION = "CUSTOM_HYBRID_PAD_MODE_CHANGE";
+constexpr int32_t PAD_MODE_MAIN_USER_ID = 100;
+constexpr int32_t RELOAD_POLL_INTERVAL_MS = 20;
+constexpr int32_t RELOAD_POLL_TIMEOUT_MS = 5000;
+
+// Expected target user of HandlePadModeChange: active user if reported, otherwise fallback 100.
+int32_t GetExpectedReloadUserId()
+{
+    std::vector<int32_t> activeUsers;
+    FormUtil::GetActiveUsers(activeUsers);
+    return activeUsers.empty() ? PAD_MODE_MAIN_USER_ID : activeUsers.front();
+}
+
+// True once the reload chain for userId is registered in-flight or already finished (per mode).
+bool IsReloadTriggered(int32_t userId)
+{
+    auto &infoMgr = FormInfoMgr::GetInstance();
+    std::shared_lock<std::shared_mutex> lock(infoMgr.reloadUserIdsMutex_);
+    if (infoMgr.reloadUserIds_.count(userId) != 0 || infoMgr.secondReloadUserIds_.count(userId) != 0) {
+        return true;
+    }
+    return infoMgr.reloadingCtxs_.find(userId) != infoMgr.reloadingCtxs_.end();
+}
+
+// Poll the queued HandlePadModeChange task until the reload chain is observable.
+::testing::AssertionResult WaitReloadTriggered(int32_t userId)
+{
+    for (int32_t waited = 0; waited < RELOAD_POLL_TIMEOUT_MS; waited += RELOAD_POLL_INTERVAL_MS) {
+        if (IsReloadTriggered(userId)) {
+            return ::testing::AssertionSuccess();
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(RELOAD_POLL_INTERVAL_MS));
+    }
+    return ::testing::AssertionFailure() << "reload for userId " << userId << " not triggered in time";
+}
+
+void ClearReloadBookkeeping(int32_t userId)
+{
+    auto &infoMgr = FormInfoMgr::GetInstance();
+    std::unique_lock<std::shared_mutex> lock(infoMgr.reloadUserIdsMutex_);
+    infoMgr.reloadUserIds_.erase(userId);
+    infoMgr.secondReloadUserIds_.erase(userId);
+    infoMgr.reloadingCtxs_.erase(userId);
+}
+} // namespace
+
+/*
+ * Feature: FormSysEventReceiver
+ * Function: HandlePadModeChange
+ * SubFunction: Pad mode change reload
+ * FunctionPoints: HandlePadModeChange schedules ReloadFormInfos
+ * EnvConditions: ohos test framework
+ * CaseDescription: HandlePadModeChange schedules a delayed queue task which triggers
+ * FormInfoMgr::ReloadFormInfos for the active user (fallback MAIN_USER_ID 100 when
+ * no active user is reported).
+ */
+HWTEST_F(FmsFormSysEventReceiverTest, HandlePadModeChange_001, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "handle_pad_mode_change_001 start";
+    auto testCase = std::make_shared<FormSysEventReceiver>();
+    int32_t expectedUserId = GetExpectedReloadUserId();
+    ClearReloadBookkeeping(expectedUserId);
+
+    testCase->HandlePadModeChange();
+    EXPECT_TRUE(WaitReloadTriggered(expectedUserId))
+        << "HandlePadModeChange should trigger ReloadFormInfos for userId " << expectedUserId;
+
+    ClearReloadBookkeeping(expectedUserId);
+    GTEST_LOG_(INFO) << "handle_pad_mode_change_001 end";
+}
+
+/*
+ * Feature: FormSysEventReceiver
+ * Function: OnReceiveEvent
+ * SubFunction: Pad mode change reload
+ * FunctionPoints: OnReceiveEvent dispatches CUSTOM_HYBRID_PAD_MODE_CHANGE to HandlePadModeChange
+ * EnvConditions: ohos test framework
+ * CaseDescription: A common event with action CUSTOM_HYBRID_PAD_MODE_CHANGE and empty bundle
+ * passes the actionSet gate and reaches HandlePadModeChange, triggering the reload chain.
+ */
+HWTEST_F(FmsFormSysEventReceiverTest, OnReceiveEvent_PadModeChange_002, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "on_receive_event_pad_mode_change_002 start";
+    int32_t expectedUserId = GetExpectedReloadUserId();
+    ClearReloadBookkeeping(expectedUserId);
+
+    Want want;
+    want.SetAction(CUSTOM_HYBRID_PAD_MODE_CHANGE_ACTION);
+    EventFwk::CommonEventData eventData;
+    eventData.SetWant(want);
+
+    auto testCase = std::make_shared<FormSysEventReceiver>();
+    EXPECT_NO_FATAL_FAILURE(testCase->OnReceiveEvent(eventData));
+    EXPECT_TRUE(WaitReloadTriggered(expectedUserId))
+        << "pad mode change event should be dispatched to HandlePadModeChange for userId " << expectedUserId;
+
+    ClearReloadBookkeeping(expectedUserId);
+    GTEST_LOG_(INFO) << "on_receive_event_pad_mode_change_002 end";
+}
+
+/*
+ * Feature: FormSysEventReceiver
+ * Function: OnReceiveEvent
+ * SubFunction: Invalid param gate
+ * FunctionPoints: Empty action is rejected before dispatch
+ * EnvConditions: ohos test framework
+ * CaseDescription: An event with empty action and empty bundle returns early and must not
+ * trigger any reload chain.
+ */
+HWTEST_F(FmsFormSysEventReceiverTest, OnReceiveEvent_PadModeChange_003, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "on_receive_event_pad_mode_change_003 start";
+    int32_t expectedUserId = GetExpectedReloadUserId();
+    ClearReloadBookkeeping(expectedUserId);
+
+    Want want; // empty action, empty bundle
+    EventFwk::CommonEventData eventData;
+    eventData.SetWant(want);
+
+    auto testCase = std::make_shared<FormSysEventReceiver>();
+    EXPECT_NO_FATAL_FAILURE(testCase->OnReceiveEvent(eventData));
+    // Early return happens on the calling thread; give the queue a window to prove no task leaked.
+    std::this_thread::sleep_for(std::chrono::milliseconds(RELOAD_POLL_INTERVAL_MS));
+    EXPECT_FALSE(IsReloadTriggered(expectedUserId))
+        << "empty-action event must not trigger any reload chain";
+
+    GTEST_LOG_(INFO) << "on_receive_event_pad_mode_change_003 end";
 }
 
 }

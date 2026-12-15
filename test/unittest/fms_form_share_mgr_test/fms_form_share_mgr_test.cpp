@@ -630,8 +630,8 @@ HWTEST_F(FmsFormShareMgrTest, FormInfoHelper_003, TestSize.Level0)
 
     std::vector<FormInfo> formInfos;
     formInfos.push_back(formInfo);
- 
-    auto ret = bundleFormInfo.UpdateStaticFormInfos(formInfos, userId);
+    FormInfoByAppIndex formInfoPair = {0, formInfos};
+    auto ret = bundleFormInfo.UpdateStaticFormInfos(formInfoPair, userId);
     EXPECT_EQ(ERR_OK, ret);
     
     EXPECT_EQ(bundleFormInfo.formInfoStorages_.size(), 2);

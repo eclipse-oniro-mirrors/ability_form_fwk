@@ -24,10 +24,11 @@ namespace OHOS {
 namespace AAFwk {
 struct FormInfoStorage {
     int32_t userId = -1;
+    int32_t appIndex = 0;
     std::vector<AppExecFwk::FormInfo> formInfos;
 
     FormInfoStorage() = default;
-    FormInfoStorage(int32_t userId, const std::vector<AppExecFwk::FormInfo> &formInfos);
+    FormInfoStorage(int32_t userId, const std::vector<AppExecFwk::FormInfo> &formInfos, int32_t appIndex = 0);
     ~FormInfoStorage() = default;
 
     void GetAllFormsInfo(int32_t userId, std::vector<AppExecFwk::FormInfo> &formInfos) const;

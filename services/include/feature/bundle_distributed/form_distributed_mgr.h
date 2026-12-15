@@ -57,26 +57,29 @@ public:
      * @brief Get whether bundle is distributed.
      * @param bundleName Bundle name to be check.
      * @param userId calling userId to be check.
+     * @param appIndex Instance index of the bundle (0 = main instance).
      * @return True for distributed, false for not distributed.
      */
-    bool IsBundleDistributed(const std::string &bundleName, int32_t userId);
+    bool IsBundleDistributed(const std::string &bundleName, int32_t userId, int32_t appIndex = 0);
 
     /**
      * @brief Set whether bundle is distributed.
      * @param bundleName Bundle name to be set.
      * @param isDistributed True for distributed, false for not distributed.
      * @param distributedModule distributed data.
+     * @param appIndex Instance index of the bundle (0 = main instance).
      */
-    void SetBundleDistributedStatus(
-        const std::string &bundleName, bool isDistributed, const DistributedModule &distributedModule);
+    void SetBundleDistributedStatus(const std::string &bundleName, bool isDistributed,
+        const DistributedModule &distributedModule, int32_t appIndex = 0);
 
     /**
      * @brief Get distributed app ui moduleName.
      * @param bundleName Bundle name.
      * @param userId calling userId.
+     * @param appIndex Instance index of the bundle (0 = main instance).
      * @return ui moduleName.
      */
-    std::string GetUiModuleName(const std::string &bundleName, int32_t userId);
+    std::string GetUiModuleName(const std::string &bundleName, int32_t userId, int32_t appIndex = 0);
 
 private:
     /**
@@ -89,9 +92,9 @@ private:
 
     void LoadDataFromDb();
 
-    void SaveDataToDb(const std::string &bundleName, const DistributedModule &distributedModule);
+    void SaveDataToDb(const std::string &bundleName, const DistributedModule &distributedModule, int32_t appIndex);
 
-    void DeleteDataInDb(const std::string &bundleName, int32_t userId);
+    void DeleteDataInDb(const std::string &key);
 
 private:
     std::atomic<bool> isInitialized_{false};
