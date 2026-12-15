@@ -570,38 +570,6 @@ int32_t FormDbCache::GetAllFormInfoSize()
     return static_cast<int32_t>(formDBInfos_.size());
 }
 
-uint32_t FormDbCache::GetMultiAppFormVersionCode(const std::string &bundleName)
-{
-    std::lock_guard<std::mutex> lock(multiAppFormVersionCodeMutex_);
-    auto iter = multiAppFormVersionCodeMap_.find(bundleName);
-    if (iter != multiAppFormVersionCodeMap_.end()) {
-        return iter->second;
-    }
-    std::string versionCode;
-    if (FormInfoRdbStorageMgr::GetInstance().GetMultiAppFormVersionCode(bundleName, versionCode) != ERR_OK ||
-        versionCode.empty()) {
-        return 0;
-    }
-    int codeInt = 0;
-    if (!FormUtil::ConvertStringToInt(versionCode, codeInt)) {
-        return 0;
-    }
-    uint32_t code = (codeInt >= 0) ? static_cast<uint32_t>(codeInt) : 0;
-    multiAppFormVersionCodeMap_.emplace(bundleName, code);
-    return code;
-}
-
-void FormDbCache::UpdateMultiAppFormVersionCode(const std::string &bundleName, uint32_t versionCode)
-{
-    std::lock_guard<std::mutex> lock(multiAppFormVersionCodeMutex_);
-    auto iter = multiAppFormVersionCodeMap_.find(bundleName);
-    if (iter != multiAppFormVersionCodeMap_.end() && iter->second == versionCode) {
-        return;
-    }
-    multiAppFormVersionCodeMap_[bundleName] = versionCode;
-    FormInfoRdbStorageMgr::GetInstance().UpdateMultiAppFormVersionCode(bundleName, std::to_string(versionCode));
-}
-
 void FormDbCache::DeleteFormDBInfoCache(int64_t formId)
 {
     std::lock_guard<std::mutex> lock(formDBInfosMutex_);

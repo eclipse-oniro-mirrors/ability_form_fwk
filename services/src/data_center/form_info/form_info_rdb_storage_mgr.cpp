@@ -291,32 +291,24 @@ ErrCode FormInfoRdbStorageMgr::UpdateFormVersionCode()
     return ERR_OK;
 }
 
-ErrCode FormInfoRdbStorageMgr::GetMultiAppFormVersionCode(const std::string &bundleName, std::string &versionCode)
+void FormInfoRdbStorageMgr::DeleteExpiredFormData()
 {
-    HILOG_INFO("[%{public}s]call", __FUNCTION__);
-    std::string key = MULTI_APP_FORM_VERSION_PREFIX + bundleName;
-    ErrCode result = FormRdbDataMgr::GetInstance().QueryData(Constants::FORM_RDB_TABLE_NAME, key, versionCode);
+    // expired multi app form version codes left by the reverted preload feature
+    std::unordered_map<std::string, std::string> value;
+    ErrCode result = FormRdbDataMgr::GetInstance().QueryData(
+        Constants::FORM_RDB_TABLE_NAME, MULTI_APP_FORM_VERSION_PREFIX, value);
     if (result != ERR_OK) {
-        HILOG_ERROR("get multi app form version code failed,code is %{public}d", result);
-        return ERR_APPEXECFWK_FORM_COMMON_CODE;
+        // QueryData returns error when no rows match; nothing to sweep this cycle.
+        HILOG_INFO("no expired multi app form version codes to sweep,query result:%{public}d", result);
+        return;
     }
-    HILOG_INFO("get multi app form version code success");
-    return ERR_OK;
-}
-
-ErrCode FormInfoRdbStorageMgr::UpdateMultiAppFormVersionCode(const std::string &bundleName,
-    const std::string &versionCode)
-{
-    HILOG_INFO("call.bundleName:%{public}s", bundleName.c_str());
-    std::string key = MULTI_APP_FORM_VERSION_PREFIX + bundleName;
-    ErrCode result = FormRdbDataMgr::GetInstance().InsertData(Constants::FORM_RDB_TABLE_NAME, key, versionCode);
-    if (result != ERR_OK) {
-        HILOG_ERROR("update multi app form version code to rdbstore failed,code is %{public}d", result);
-        FormEventReport::SendFormFailedEvent(FormEventName::CALLEN_DB_FAILED, 0, Constants::FORM_RDB_TABLE_NAME,
-            key, static_cast<int32_t>(CallDbFailedErrorType::DATABASE_SAVE_FORMID_FAILED), result);
-        return ERR_APPEXECFWK_FORM_COMMON_CODE;
+    for (const auto &item : value) {
+        if (FormRdbDataMgr::GetInstance().DeleteData(Constants::FORM_RDB_TABLE_NAME, item.first) != ERR_OK) {
+            HILOG_WARN("delete expired multi app form version code failed,key:%{public}s",
+                item.first.c_str());
+        }
     }
-    return ERR_OK;
+    HILOG_INFO("clean expired multi app form version codes,count:%{public}zu", value.size());
 }
 } // namespace AppExecFwk
 } // namespace OHOS
