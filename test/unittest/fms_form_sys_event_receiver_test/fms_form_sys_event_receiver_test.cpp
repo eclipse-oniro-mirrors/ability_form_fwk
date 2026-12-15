@@ -518,17 +518,17 @@ HWTEST_F(FmsFormSysEventReceiverTest, OnReceiveEvent_0010, TestSize.Level0)
 }
 
 namespace {
-constexpr const char *CUSTOM_HYBRID_PAD_MODE_CHANGE_ACTION = "CUSTOM_HYBRID_PAD_MODE_CHANGE";
-constexpr int32_t PAD_MODE_MAIN_USER_ID = 100;
+constexpr const char *CUSTOM_HYBRID_DEVICE_MODE_CHANGE_ACTION = "CUSTOM_HYBRID_PAD_MODE_CHANGE";
+constexpr int32_t DEVICE_MODE_MAIN_USER_ID = 100;
 constexpr int32_t RELOAD_POLL_INTERVAL_MS = 20;
 constexpr int32_t RELOAD_POLL_TIMEOUT_MS = 5000;
 
-// Expected target user of HandlePadModeChange: active user if reported, otherwise fallback 100.
+// Expected target user of HandleDeviceModeChange: active user if reported, otherwise fallback 100.
 int32_t GetExpectedReloadUserId()
 {
     std::vector<int32_t> activeUsers;
     FormUtil::GetActiveUsers(activeUsers);
-    return activeUsers.empty() ? PAD_MODE_MAIN_USER_ID : activeUsers.front();
+    return activeUsers.empty() ? DEVICE_MODE_MAIN_USER_ID : activeUsers.front();
 }
 
 // True once the reload chain for userId is registered in-flight or already finished (per mode).
@@ -542,7 +542,7 @@ bool IsReloadTriggered(int32_t userId)
     return infoMgr.reloadingCtxs_.find(userId) != infoMgr.reloadingCtxs_.end();
 }
 
-// Poll the queued HandlePadModeChange task until the reload chain is observable.
+// Poll the queued HandleDeviceModeChange task until the reload chain is observable.
 ::testing::AssertionResult WaitReloadTriggered(int32_t userId)
 {
     for (int32_t waited = 0; waited < RELOAD_POLL_TIMEOUT_MS; waited += RELOAD_POLL_INTERVAL_MS) {
@@ -566,56 +566,56 @@ void ClearReloadBookkeeping(int32_t userId)
 
 /*
  * Feature: FormSysEventReceiver
- * Function: HandlePadModeChange
- * SubFunction: Pad mode change reload
- * FunctionPoints: HandlePadModeChange schedules ReloadFormInfos
+ * Function: HandleDeviceModeChange
+ * SubFunction: Device mode change reload
+ * FunctionPoints: HandleDeviceModeChange schedules ReloadFormInfos
  * EnvConditions: ohos test framework
- * CaseDescription: HandlePadModeChange schedules a delayed queue task which triggers
+ * CaseDescription: HandleDeviceModeChange schedules a delayed queue task which triggers
  * FormInfoMgr::ReloadFormInfos for the active user (fallback MAIN_USER_ID 100 when
  * no active user is reported).
  */
-HWTEST_F(FmsFormSysEventReceiverTest, HandlePadModeChange_001, TestSize.Level0)
+HWTEST_F(FmsFormSysEventReceiverTest, HandleDeviceModeChange_001, TestSize.Level0)
 {
-    GTEST_LOG_(INFO) << "handle_pad_mode_change_001 start";
+    GTEST_LOG_(INFO) << "handle_device_mode_change_001 start";
     auto testCase = std::make_shared<FormSysEventReceiver>();
     int32_t expectedUserId = GetExpectedReloadUserId();
     ClearReloadBookkeeping(expectedUserId);
 
-    testCase->HandlePadModeChange();
+    testCase->HandleDeviceModeChange();
     EXPECT_TRUE(WaitReloadTriggered(expectedUserId))
-        << "HandlePadModeChange should trigger ReloadFormInfos for userId " << expectedUserId;
+        << "HandleDeviceModeChange should trigger ReloadFormInfos for userId " << expectedUserId;
 
     ClearReloadBookkeeping(expectedUserId);
-    GTEST_LOG_(INFO) << "handle_pad_mode_change_001 end";
+    GTEST_LOG_(INFO) << "handle_device_mode_change_001 end";
 }
 
 /*
  * Feature: FormSysEventReceiver
  * Function: OnReceiveEvent
- * SubFunction: Pad mode change reload
- * FunctionPoints: OnReceiveEvent dispatches CUSTOM_HYBRID_PAD_MODE_CHANGE to HandlePadModeChange
+ * SubFunction: device mode change reload
+ * FunctionPoints: OnReceiveEvent dispatches CUSTOM_HYBRID_PAD_MODE_CHANGE to HandleDeviceModeChange
  * EnvConditions: ohos test framework
  * CaseDescription: A common event with action CUSTOM_HYBRID_PAD_MODE_CHANGE and empty bundle
- * passes the actionSet gate and reaches HandlePadModeChange, triggering the reload chain.
+ * passes the actionSet gate and reaches HandleDeviceModeChange, triggering the reload chain.
  */
-HWTEST_F(FmsFormSysEventReceiverTest, OnReceiveEvent_PadModeChange_002, TestSize.Level0)
+HWTEST_F(FmsFormSysEventReceiverTest, OnReceiveEvent_DeviceModeChange_002, TestSize.Level0)
 {
-    GTEST_LOG_(INFO) << "on_receive_event_pad_mode_change_002 start";
+    GTEST_LOG_(INFO) << "on_receive_event_device_mode_change_002 start";
     int32_t expectedUserId = GetExpectedReloadUserId();
     ClearReloadBookkeeping(expectedUserId);
 
     Want want;
-    want.SetAction(CUSTOM_HYBRID_PAD_MODE_CHANGE_ACTION);
+    want.SetAction(CUSTOM_HYBRID_DEVICE_MODE_CHANGE_ACTION);
     EventFwk::CommonEventData eventData;
     eventData.SetWant(want);
 
     auto testCase = std::make_shared<FormSysEventReceiver>();
     EXPECT_NO_FATAL_FAILURE(testCase->OnReceiveEvent(eventData));
     EXPECT_TRUE(WaitReloadTriggered(expectedUserId))
-        << "pad mode change event should be dispatched to HandlePadModeChange for userId " << expectedUserId;
+        << "device mode change event should be dispatched to HandleDeviceModeChange for userId " << expectedUserId;
 
     ClearReloadBookkeeping(expectedUserId);
-    GTEST_LOG_(INFO) << "on_receive_event_pad_mode_change_002 end";
+    GTEST_LOG_(INFO) << "on_receive_event_device_mode_change_002 end";
 }
 
 /*
@@ -627,9 +627,9 @@ HWTEST_F(FmsFormSysEventReceiverTest, OnReceiveEvent_PadModeChange_002, TestSize
  * CaseDescription: An event with empty action and empty bundle returns early and must not
  * trigger any reload chain.
  */
-HWTEST_F(FmsFormSysEventReceiverTest, OnReceiveEvent_PadModeChange_003, TestSize.Level1)
+HWTEST_F(FmsFormSysEventReceiverTest, OnReceiveEvent_DeviceModeChange_003, TestSize.Level1)
 {
-    GTEST_LOG_(INFO) << "on_receive_event_pad_mode_change_003 start";
+    GTEST_LOG_(INFO) << "on_receive_event_device_mode_change_003 start";
     int32_t expectedUserId = GetExpectedReloadUserId();
     ClearReloadBookkeeping(expectedUserId);
 
@@ -644,7 +644,7 @@ HWTEST_F(FmsFormSysEventReceiverTest, OnReceiveEvent_PadModeChange_003, TestSize
     EXPECT_FALSE(IsReloadTriggered(expectedUserId))
         << "empty-action event must not trigger any reload chain";
 
-    GTEST_LOG_(INFO) << "on_receive_event_pad_mode_change_003 end";
+    GTEST_LOG_(INFO) << "on_receive_event_device_mode_change_003 end";
 }
 
 }

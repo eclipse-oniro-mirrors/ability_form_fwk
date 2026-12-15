@@ -28,7 +28,9 @@
 namespace OHOS {
 namespace AppExecFwk {
 namespace {
-constexpr const char *PARAM_PC_MODE = "persist.sceneboard.ispcmode";
+// PARAM_CURRENT_MODE_PARM_KEY true: 2in1 false: tablet
+constexpr const char *PARAM_CURRENT_MODE_PARM_KEY = "persist.sceneboard.ispcmode";
+// DUAL_MODE_MAINMODE_PARAM_KEY 0: Tablet 1: 2in1
 constexpr const char *DUAL_MODE_MAINMODE_PARAM_KEY = "const.sceneboard.mainmode";
 class BundleMgrDeathRecipient : public IRemoteObject::DeathRecipient {
 public:
@@ -671,12 +673,13 @@ ErrCode FormBmsHelper::GetEnabledCloneIndex(int32_t userId, const std::string &b
 
 void FormBmsHelper::UpdateDeviceMode()
 {
-    constexpr const char *PAD_MODE = "0"; // PAD mode
-    constexpr const char *PC_MODE = "1"; // PC mode
-    std::string value = OHOS::system::GetParameter(PARAM_PC_MODE, "false");
-    std::string dualMode = OHOS::system::GetParameter(DUAL_MODE_MAINMODE_PARAM_KEY, PAD_MODE);
+    constexpr const char *MODE_TABLET = "0";
+    constexpr const char *MODE_2IN1 = "1";
+    std::string value = OHOS::system::GetParameter(PARAM_CURRENT_MODE_PARM_KEY, "false");
+    std::string dualMode = OHOS::system::GetParameter(DUAL_MODE_MAINMODE_PARAM_KEY, MODE_TABLET);
+
     std::lock_guard<std::mutex> lock(deviceModeMutex_);
-    std::string currentMode = value == "true" ? PC_MODE : PAD_MODE;
+    std::string currentMode = value == "true" ? MODE_2IN1 : MODE_TABLET;
     isSecondaryMode_ = (currentMode != dualMode);
     HILOG_INFO("UpdateDeviceMode pcParam:%{public}s, dualMode:%{public}s, secondMode:%{public}d",
         value.c_str(), dualMode.c_str(), isSecondaryMode_ ? 1 : 0);

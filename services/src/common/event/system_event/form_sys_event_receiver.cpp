@@ -44,7 +44,7 @@ namespace {
 const int32_t MAIN_USER_ID = 100;
 constexpr int32_t TASK_DELAY_TIME = 30; // ms
 constexpr const char *KEY_USER_ID = "userId";
-constexpr const char *COMMON_EVENT_CUSTOM_HYBRID_PAD_MODE_CHANGE = "CUSTOM_HYBRID_PAD_MODE_CHANGE";
+constexpr const char *COMMON_EVENT_CUSTOM_HYBRID_DEVICE_MODE_CHANGE = "CUSTOM_HYBRID_PAD_MODE_CHANGE";
 const std::unordered_set<std::string> actionSet {
     EventFwk::CommonEventSupport::COMMON_EVENT_USER_REMOVED,
     EventFwk::CommonEventSupport::COMMON_EVENT_BUNDLE_SCAN_FINISHED,
@@ -54,7 +54,7 @@ const std::unordered_set<std::string> actionSet {
     EventFwk::CommonEventSupport::COMMON_EVENT_SCREEN_UNLOCKED,
     EventFwk::CommonEventSupport::COMMON_EVENT_USER_STOPPED,
     EventFwk::CommonEventSupport::COMMON_EVENT_USER_STARTED,
-    COMMON_EVENT_CUSTOM_HYBRID_PAD_MODE_CHANGE
+    COMMON_EVENT_CUSTOM_HYBRID_DEVICE_MODE_CHANGE
 };
 } // namespace
 /**
@@ -158,8 +158,8 @@ void FormSysEventReceiver::OnReceiveEvent(const EventFwk::CommonEventData &event
     } else if (action == EventFwk::CommonEventSupport::COMMON_EVENT_USER_STARTED) {
         int32_t userId = eventData.GetCode();
         HandleUserStarted(userId);
-    } else if (action == COMMON_EVENT_CUSTOM_HYBRID_PAD_MODE_CHANGE) {
-        HandlePadModeChange();
+    } else if (action == COMMON_EVENT_CUSTOM_HYBRID_DEVICE_MODE_CHANGE) {
+        HandleDeviceModeChange();
     } else {
         HILOG_WARN("invalid action");
     }
@@ -200,9 +200,9 @@ void FormSysEventReceiver::HandleBundleScanFinished()
     InitFormInfosAndRegister();
 }
 
-void FormSysEventReceiver::HandlePadModeChange()
+void FormSysEventReceiver::HandleDeviceModeChange()
 {
-    HILOG_INFO("HandlePadModeChange");
+    HILOG_INFO("HandleDeviceModeChange");
     // ReloadFormInfos is time-consuming, elevate task priority
     FormMgrQueue::GetInstance().ScheduleTask(TASK_DELAY_TIME, []() {
         std::vector<int32_t> activeUsers;

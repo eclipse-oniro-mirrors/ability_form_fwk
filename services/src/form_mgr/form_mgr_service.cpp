@@ -115,7 +115,7 @@ const bool REGISTER_RESULT =
     SystemAbility::MakeAndRegisterAbility(DelayedSingleton<FormMgrService>::GetInstance().get());
 
 constexpr int32_t FORM_CON_NET_MAX = 100;
-constexpr const char *COMMON_EVENT_CUSTOM_HYBRID_PAD_MODE_CHANGE = "CUSTOM_HYBRID_PAD_MODE_CHANGE";
+constexpr const char *COMMON_EVENT_CUSTOM_HYBRID_DEVICE_MODE_CHANGE = "CUSTOM_HYBRID_PAD_MODE_CHANGE";
 FormMgrService::FormMgrService()
     : SystemAbility(FORM_MGR_SERVICE_ID, true),
       state_(ServiceRunningState::STATE_NOT_START),
@@ -822,7 +822,7 @@ void FormMgrService::SubscribeSystemEvents()
             matchingSkills.AddEvent(EventFwk::CommonEventSupport::COMMON_EVENT_SCREEN_ON);
             matchingSkills.AddEvent(EventFwk::CommonEventSupport::COMMON_EVENT_USER_STOPPED);
             matchingSkills.AddEvent(EventFwk::CommonEventSupport::COMMON_EVENT_USER_STARTED);
-            matchingSkills.AddEvent(COMMON_EVENT_CUSTOM_HYBRID_PAD_MODE_CHANGE);
+            matchingSkills.AddEvent(COMMON_EVENT_CUSTOM_HYBRID_DEVICE_MODE_CHANGE);
             // init TimerReceiver
             EventFwk::CommonEventSubscribeInfo subscribeInfo(matchingSkills);
             subscribeInfo.SetThreadMode(EventFwk::CommonEventSubscribeInfo::COMMON);

@@ -351,6 +351,7 @@ private:
     std::mutex iBundleInstallerMutex_;
     bool hasRegisterBundleEvent_ = false;
     std::mutex deviceModeMutex_;
+    // false if device mode is main mode
     bool isSecondaryMode_ = false;
 };
 }  // namespace AppExecFwk

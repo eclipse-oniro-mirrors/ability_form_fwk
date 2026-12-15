@@ -249,7 +249,8 @@ bool BundleFormInfo::Empty() const
 ErrCode BundleFormInfo::GetAllFormsInfo(std::vector<FormInfo> &formInfos, int32_t userId)
 {
     int32_t appIndex = GetCurrentAppIndex();
-    HILOG_DEBUG("[%{public}s]begin,currentAppIndex:%{public}d", __FUNCTION__, appIndex);
+    HILOG_DEBUG("[%{public}s]begin,bundleName:%{public}s, currentAppIndex:%{public}d",
+        __FUNCTION__, bundleName_.c_str(), appIndex);
     std::shared_lock<std::shared_timed_mutex> guard(formInfosMutex_);
     for (const auto &item : formInfoStorages_) {
         if (item.appIndex != appIndex) {
@@ -264,6 +265,9 @@ ErrCode BundleFormInfo::GetAllTemplateFormsInfo(std::vector<FormInfo> &formInfos
 {
     int32_t appIndex = GetCurrentAppIndex();
     HILOG_DEBUG("[%{public}s]begin,currentAppIndex:%{public}d", __FUNCTION__, appIndex);
+    HILOG_DEBUG("[%{public}s]begin,bundleName:%{public}s, currentAppIndex:%{public}d",
+        __FUNCTION__, bundleName_.c_str(), appIndex);
+
     std::shared_lock<std::shared_timed_mutex> guard(formInfosMutex_);
     for (const auto &item : formInfoStorages_) {
         if (item.appIndex != appIndex) {
