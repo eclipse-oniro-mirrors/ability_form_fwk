@@ -1140,6 +1140,10 @@ void FormTimerMgr::ClearLimiterTimerResource()
 
 bool FormTimerMgr::CreateLimiterTimer()
 {
+    std::lock_guard<std::mutex> lock(currentLimiterWantAgentMutex_);
+    if (limiterTimerId_.load() != 0L) {
+        return true;
+    }
     auto timerOption = std::make_shared<FormTimerOption>();
     timerOption->SetType(timerOption->TIMER_TYPE_EXACT);
     timerOption->SetRepeat(false);
@@ -1150,12 +1154,14 @@ bool FormTimerMgr::CreateLimiterTimer()
         return false;
     }
     timerOption->SetWantAgent(wantAgent);
-    if (limiterTimerId_.load() == 0L) {
-        limiterTimerId_.store(MiscServices::TimeServiceClient::GetInstance()->CreateTimer(timerOption));
-        HILOG_INFO("new timerId:%{public}" PRId64 ".", limiterTimerId_.load());
-        std::lock_guard<std::mutex> lock(currentLimiterWantAgentMutex_);
-        currentLimiterWantAgent_ = wantAgent;
+    uint64_t timerId = MiscServices::TimeServiceClient::GetInstance()->CreateTimer(timerOption);
+    if (timerId == 0L) {
+        HILOG_ERROR("create limiter timer failed");
+        return false;
     }
+    limiterTimerId_.store(timerId);
+    HILOG_INFO("new timerId:%{public}" PRId64 ".", timerId);
+    currentLimiterWantAgent_ = wantAgent;
     return true;
 }
 
