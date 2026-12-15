@@ -41,7 +41,6 @@
 #include "js_form_state_observer_interface.h"
 #include "running_form_info.h"
 #include "data_center/form_record/form_record_report.h"
-#include "common/util/form_report.h"
 #include "form_event_report.h"
 #include "common/util/form_task_common.h"
 #include "form_mgr/form_mgr_queue.h"
@@ -267,7 +266,7 @@ bool FormDataMgr::DeleteFormRecord(const int64_t formId)
     if (isAccountConditionForm && !HasAccountConditionForm()) {
         AccountCommonEventManager::GetInstance().UnregisterAccountCallback();
     }
-    DeleteFormCache(formId);
+    FormUtil::DeleteFormId(formId);
     FormProviderErrorHandlerFactory::GetRefreshHandler()->RemoveRetryPolicy(formId);
     FormProviderErrorHandlerFactory::GetAcquireHandler()->RemoveRetryPolicy(formId);
     auto location = formRecord.formLocation;
@@ -278,14 +277,6 @@ bool FormDataMgr::DeleteFormRecord(const int64_t formId)
     return true;
 }
 
-void FormDataMgr::DeleteFormCache(const int64_t formId)
-{
-    FormUtil::DeleteFormId(formId);
-    DeleteFormVisible(formId);
-    FormDataProxyMgr::GetInstance().UnsubscribeFormData(formId);
-    FormRecordReport::GetInstance().DeleteReportInfo(formId);
-    FormReport::GetInstance().DeleteFormStatistic(formId);
-}
 /**
  * @brief Allot form host record by caller token.
  * @param info The form item info.
@@ -1667,7 +1658,6 @@ void FormDataMgr::CleanRemovedFormRecords(const std::string &bundleName, std::se
     }
 
     for (const auto& [formId, formRecord] : deleteForms) {
-        DeleteFormCache(formId);
         FormCacheMgr::GetInstance().DeleteData(formId);
         FormRenderMgr::GetInstance().StopRenderingForm(formId, formRecord);
     }
@@ -1689,7 +1679,6 @@ void FormDataMgr::CleanRemovedTempFormRecords(const std::string &bundleName, con
 {
     HILOG_INFO("[%{public}s]clean removed form records", __FUNCTION__);
     std::set<int64_t> removedTempForms;
-    std::set<int64_t> removedTempFormIds;
     bool hadNetCondition = false;
     bool hadAccountCondition = false;
     {
@@ -1724,11 +1713,7 @@ void FormDataMgr::CleanRemovedTempFormRecords(const std::string &bundleName, con
                 itTemp++;
             }
         }
-        removedTempFormIds = removedTempForms;
         removedForms.merge(removedTempForms);
-    }
-    for (const auto &formId : removedTempFormIds) {
-        DeleteFormCache(formId);
     }
     if (hadNetCondition && !HasNetworkConditionForm()) {
         NetConnCallbackManager::GetInstance().UnregisterNetConnCallback();
@@ -2360,9 +2345,6 @@ void FormDataMgr::DeleteFormsByUserId(const int32_t userId, std::vector<int64_t>
                 itTemp++;
             }
         }
-    }
-    for (const auto &formId : removedFormIds) {
-        DeleteFormCache(formId);
     }
     if (hadNetCondition && !HasNetworkConditionForm()) {
         NetConnCallbackManager::GetInstance().UnregisterNetConnCallback();
@@ -3727,7 +3709,7 @@ void FormDataMgr::DeleteRecordTempForms(const std::vector<int64_t> &recordTempFo
     // Notify providers outside the lock to avoid blocking other threads during IPC
     for (const auto &pair : deletedRecords) {
         FormProviderMgr::GetInstance().NotifyProviderFormDelete(pair.first, pair.second);
-        DeleteFormCache(pair.first);
+        FormDataProxyMgr::GetInstance().UnsubscribeFormData(pair.first);
         // Temp form is terminated, clean its cache; normal forms unaffected
         FormCacheMgr::GetInstance().DeleteData(pair.first);
         FormExemptLockMgr::GetInstance().SetExemptLockStatus(pair.first, false);

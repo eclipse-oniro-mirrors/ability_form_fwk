@@ -187,18 +187,20 @@ bool FormTimerMgr::RemoveFormTimer(int64_t formId)
 {
     HILOG_INFO("remove timer,formId:%{public}" PRId64, formId);
 
-    bool intervalDeleted = DeleteIntervalTimer(formId);
-    bool updateAtDeleted = DeleteUpdateAtTimer(formId);
-    bool ret = intervalDeleted || updateAtDeleted;
+    if (!DeleteIntervalTimer(formId)) {
+        if (!DeleteUpdateAtTimer(formId)) {
+            HILOG_ERROR("fail DeleteUpdateAtTimer");
+            return false;
+        }
+    }
 
-    bool dynamicDeleted = DeleteDynamicItem(formId);
-    refreshLimiter_.DeleteItem(formId);
-    if (!dynamicDeleted) {
+    if (!DeleteDynamicItem(formId)) {
         HILOG_ERROR("fail DeleteDynamicItem");
         return false;
     }
+    refreshLimiter_.DeleteItem(formId);
 
-    return ret;
+    return true;
 }
 /**
  * @brief Update form timer.
@@ -935,12 +937,11 @@ bool FormTimerMgr::DeleteUpdateAtTimer(int64_t formId)
 {
     {
         std::lock_guard<std::mutex> lock(updateAtMutex_);
-        // erase() returns the next iterator; do not ++ after erase
-        for (auto itItem = updateAtTimerTasks_.begin(); itItem != updateAtTimerTasks_.end();) {
+        std::list<UpdateAtItem>::iterator itItem;
+        for (itItem = updateAtTimerTasks_.begin(); itItem != updateAtTimerTasks_.end(); itItem++) {
             if (itItem->refreshTask.formId == formId) {
-                itItem = updateAtTimerTasks_.erase(itItem);
-            } else {
-                ++itItem;
+                updateAtTimerTasks_.erase(itItem);
+                break;
             }
         }
     }

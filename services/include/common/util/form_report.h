@@ -63,7 +63,6 @@ public:
     void HandleAddFormStatistic(int64_t formId);
     void InsertFormId(int64_t formId);
     void RemoveFormId(int64_t formId);
-    void DeleteFormStatistic(int64_t formId);
     bool HasFormId(int64_t formId);
 
 private:

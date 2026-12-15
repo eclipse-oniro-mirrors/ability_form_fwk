@@ -1225,8 +1225,8 @@ int32_t FormLifecycleAdapter::RecoverForms(const std::vector<int64_t> &formIds, 
             continue;
         }
 
-        FormDataMgr::GetInstance().UpdateFormRecord(matchedFormId,
-            [](FormRecord &inner) { inner.lowMemoryRecycleStatus = LowMemoryRecycleStatus::NON_RECYCLABLE; });
+        record.lowMemoryRecycleStatus = LowMemoryRecycleStatus::NON_RECYCLABLE;
+        FormDataMgr::GetInstance().UpdateFormRecord(matchedFormId, record);
         validFormIds.emplace_back(matchedFormId);
         HILOG_INFO("[%{public}s]formId:%{public}" PRId64 " non-recyclable", __FUNCTION__, formId);
     }
