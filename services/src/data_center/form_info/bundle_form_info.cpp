@@ -190,8 +190,8 @@ ErrCode BundleFormInfo::RemoveDynamicFormInfo(const std::string &moduleName, con
                                               int32_t userId)
 {
     HILOG_INFO("[%{public}s]userId is %{public}d", __FUNCTION__, userId);
-    std::unique_lock<std::shared_timed_mutex> guard(formInfosMutex_);
     int32_t appIndex = GetCurrentAppIndex();
+    std::unique_lock<std::shared_timed_mutex> guard(formInfosMutex_);
     for (auto &formInfoStorage : formInfoStorages_) {
         if (formInfoStorage.userId != userId || formInfoStorage.appIndex != appIndex) {
             continue;
