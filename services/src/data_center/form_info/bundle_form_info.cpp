@@ -264,7 +264,6 @@ ErrCode BundleFormInfo::GetAllFormsInfo(std::vector<FormInfo> &formInfos, int32_
 ErrCode BundleFormInfo::GetAllTemplateFormsInfo(std::vector<FormInfo> &formInfos, int32_t userId)
 {
     int32_t appIndex = GetCurrentAppIndex();
-    HILOG_DEBUG("[%{public}s]begin,currentAppIndex:%{public}d", __FUNCTION__, appIndex);
     HILOG_DEBUG("[%{public}s]begin,bundleName:%{public}s, currentAppIndex:%{public}d",
         __FUNCTION__, bundleName_.c_str(), appIndex);
 
