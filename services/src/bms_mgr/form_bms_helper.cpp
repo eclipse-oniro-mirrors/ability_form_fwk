@@ -677,7 +677,6 @@ void FormBmsHelper::UpdateDeviceMode()
     constexpr const char *MODE_2IN1 = "1";
     std::string value = OHOS::system::GetParameter(PARAM_CURRENT_MODE_PARM_KEY, "false");
     std::string dualMode = OHOS::system::GetParameter(DUAL_MODE_MAINMODE_PARAM_KEY, MODE_TABLET);
-
     std::lock_guard<std::mutex> lock(deviceModeMutex_);
     std::string currentMode = value == "true" ? MODE_2IN1 : MODE_TABLET;
     isSecondaryMode_ = (currentMode != dualMode);

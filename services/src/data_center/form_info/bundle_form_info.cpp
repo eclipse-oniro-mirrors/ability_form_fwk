@@ -86,7 +86,6 @@ ErrCode BundleFormInfo::MergeStaticFormInfosLocked(FormInfoByAppIndex &formInfos
         }
         return ERR_OK;
     }
-
     bool isBundleDistributed = FormDistributedMgr::GetInstance().IsBundleDistributed(
         bundleName_, userId, formInfos.first);
     HILOG_INFO("The new package of %{public}s does not contain a card, isBundleDistributed:%{public}d.",
