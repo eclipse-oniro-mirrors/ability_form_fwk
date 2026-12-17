@@ -1,0 +1,197 @@
+# Copyright (c) 2026 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Exported symbols of libform_manager.z.so (inner-API IPC faces + parcelables).
+# Consumers: form_fwk services (libfms.z.so etc.), fmskit/ani/cj bindings,
+# ability_runtime (form extensions, JsFormStateObserver), dmsfwk,
+# arkui_ace_engine, vendor push_manager_service / app_lock_service.
+# Kept hidden: libc++ template instantiations (std::__h containers/function,
+# incl. the std::function<BrokerCreator<T>> __func bodies used only inside
+# AsInterface of this DSO), nlohmann json internals, the internal free helper
+# OHOS::AppExecFwk::SplitString (no public header), guard variables of the
+# C++17 inline static BrokerDelegator members delegator_ (COMDAT in every
+# including TU), and OHOS::AppExecFwk::Constants::CONDITION_REFRESHTYPE_SET
+# with its guard (inline data member of form_constants.h).
+# If any of the hidden classes gains cross-DSO consumers, re-check this map.
+
+{
+  global:
+    # Per exported class, three patterns are required:
+    #   _ZN  -- non-const member functions
+    #   _ZNK -- const member functions (mangles with K before N)
+    #   _ZT*N -- vtable/typeinfo/typeinfo-name/VTT (_ZTV/_ZTI/_ZTS/_ZTT),
+    #            construction vtables (_ZTC) and thunks (_ZTh/_ZTv)
+    # Missing _ZNK/_ZTC/_ZTT/_ZTh breaks consumers that derive from the stubs
+    # or (de)serialize the parcelables cross-DSO (e.g. services FormMgrService
+    # deriving FormMgrStub, ability_runtime form observers).
+
+    # OHOS::AppExecFwk::FormWant (Want boundary-protection helpers)
+    _ZN4OHOS10AppExecFwk8FormWant*;
+    _ZNK4OHOS10AppExecFwk8FormWant*;
+    _ZT*N4OHOS10AppExecFwk8FormWant*;
+
+    # OHOS::AppExecFwk::FormMgrProxy (IFormMgr client proxy)
+    _ZN4OHOS10AppExecFwk12FormMgrProxy*;
+    _ZNK4OHOS10AppExecFwk12FormMgrProxy*;
+    _ZT*N4OHOS10AppExecFwk12FormMgrProxy*;
+
+    # OHOS::AppExecFwk::FormMgrStub (IFormMgr service stub)
+    _ZN4OHOS10AppExecFwk11FormMgrStub*;
+    _ZNK4OHOS10AppExecFwk11FormMgrStub*;
+    _ZT*N4OHOS10AppExecFwk11FormMgrStub*;
+
+    # OHOS::AppExecFwk::FormHostStub (IFormHost service stub)
+    _ZN4OHOS10AppExecFwk12FormHostStub*;
+    _ZNK4OHOS10AppExecFwk12FormHostStub*;
+    _ZT*N4OHOS10AppExecFwk12FormHostStub*;
+
+    # OHOS::AppExecFwk::FormRenderProxy (IFormRender client proxy)
+    _ZN4OHOS10AppExecFwk15FormRenderProxy*;
+    _ZNK4OHOS10AppExecFwk15FormRenderProxy*;
+    _ZT*N4OHOS10AppExecFwk15FormRenderProxy*;
+
+    # OHOS::AppExecFwk::FormRenderStub (IFormRender service stub)
+    _ZN4OHOS10AppExecFwk14FormRenderStub*;
+    _ZNK4OHOS10AppExecFwk14FormRenderStub*;
+    _ZT*N4OHOS10AppExecFwk14FormRenderStub*;
+
+    # OHOS::AppExecFwk::FormSupplyProxy (IFormSupply client proxy)
+    _ZN4OHOS10AppExecFwk15FormSupplyProxy*;
+    _ZNK4OHOS10AppExecFwk15FormSupplyProxy*;
+    _ZT*N4OHOS10AppExecFwk15FormSupplyProxy*;
+
+    # OHOS::AppExecFwk::FormSupplyStub (IFormSupply service stub)
+    _ZN4OHOS10AppExecFwk14FormSupplyStub*;
+    _ZNK4OHOS10AppExecFwk14FormSupplyStub*;
+    _ZT*N4OHOS10AppExecFwk14FormSupplyStub*;
+
+    # OHOS::AppExecFwk::FormProviderStub (IFormProvider service stub)
+    _ZN4OHOS10AppExecFwk16FormProviderStub*;
+    _ZNK4OHOS10AppExecFwk16FormProviderStub*;
+    _ZT*N4OHOS10AppExecFwk16FormProviderStub*;
+
+    # OHOS::AppExecFwk::FormPublishInterceptorStub (IFormPublishInterceptor
+    # service stub)
+    _ZN4OHOS10AppExecFwk26FormPublishInterceptorStub*;
+    _ZNK4OHOS10AppExecFwk26FormPublishInterceptorStub*;
+    _ZT*N4OHOS10AppExecFwk26FormPublishInterceptorStub*;
+
+    # OHOS::AppExecFwk::FormHostDelegateProxy (IFormHostDelegate client proxy,
+    # IDL-generated, statically included via form_host_delegate_proxy source set)
+    _ZN4OHOS10AppExecFwk21FormHostDelegateProxy*;
+    _ZNK4OHOS10AppExecFwk21FormHostDelegateProxy*;
+    _ZT*N4OHOS10AppExecFwk21FormHostDelegateProxy*;
+
+    # OHOS::AppExecFwk::FormHostDelegateStub (IFormHostDelegate service stub)
+    _ZN4OHOS10AppExecFwk20FormHostDelegateStub*;
+    _ZNK4OHOS10AppExecFwk20FormHostDelegateStub*;
+    _ZT*N4OHOS10AppExecFwk20FormHostDelegateStub*;
+
+    # OHOS::AppExecFwk::IFormHostDelegate (interface: LABEL static member)
+    _ZN4OHOS10AppExecFwk17IFormHostDelegate*;
+    _ZNK4OHOS10AppExecFwk17IFormHostDelegate*;
+    _ZT*N4OHOS10AppExecFwk17IFormHostDelegate*;
+
+    # OHOS::AppExecFwk::FormProviderDelegateProxy (IFormProviderDelegate
+    # client proxy)
+    _ZN4OHOS10AppExecFwk25FormProviderDelegateProxy*;
+    _ZNK4OHOS10AppExecFwk25FormProviderDelegateProxy*;
+    _ZT*N4OHOS10AppExecFwk25FormProviderDelegateProxy*;
+
+    # OHOS::AppExecFwk::FormProviderDelegateStub (IFormProviderDelegate
+    # service stub)
+    _ZN4OHOS10AppExecFwk24FormProviderDelegateStub*;
+    _ZNK4OHOS10AppExecFwk24FormProviderDelegateStub*;
+    _ZT*N4OHOS10AppExecFwk24FormProviderDelegateStub*;
+
+    # OHOS::AppExecFwk::IFormProviderDelegate (interface: LABEL static member)
+    _ZN4OHOS10AppExecFwk21IFormProviderDelegate*;
+    _ZNK4OHOS10AppExecFwk21IFormProviderDelegate*;
+    _ZT*N4OHOS10AppExecFwk21IFormProviderDelegate*;
+
+    # OHOS::AppExecFwk::FormCrossDevicePublishCallbackProxy
+    # (IFormCrossDevicePublishCallback client proxy)
+    _ZN4OHOS10AppExecFwk35FormCrossDevicePublishCallbackProxy*;
+    _ZNK4OHOS10AppExecFwk35FormCrossDevicePublishCallbackProxy*;
+    _ZT*N4OHOS10AppExecFwk35FormCrossDevicePublishCallbackProxy*;
+
+    # OHOS::AppExecFwk::FormCrossDevicePublishCallbackStub
+    # (IFormCrossDevicePublishCallback service stub)
+    _ZN4OHOS10AppExecFwk34FormCrossDevicePublishCallbackStub*;
+    _ZNK4OHOS10AppExecFwk34FormCrossDevicePublishCallbackStub*;
+    _ZT*N4OHOS10AppExecFwk34FormCrossDevicePublishCallbackStub*;
+
+    # OHOS::AbilityRuntime::JsFormStateObserverStub
+    # (IJsFormStateObserver service stub)
+    _ZN4OHOS14AbilityRuntime23JsFormStateObserverStub*;
+    _ZNK4OHOS14AbilityRuntime23JsFormStateObserverStub*;
+    _ZT*N4OHOS14AbilityRuntime23JsFormStateObserverStub*;
+
+    # Parcelable data models compiled into this library.
+    _ZN4OHOS10AppExecFwk16FormCustomConfig*;
+    _ZNK4OHOS10AppExecFwk16FormCustomConfig*;
+    _ZT*N4OHOS10AppExecFwk16FormCustomConfig*;
+
+    _ZN4OHOS10AppExecFwk16FormRecordFilter*;
+    _ZNK4OHOS10AppExecFwk16FormRecordFilter*;
+    _ZT*N4OHOS10AppExecFwk16FormRecordFilter*;
+
+    _ZN4OHOS10AppExecFwk19FormHostServiceInfo*;
+    _ZNK4OHOS10AppExecFwk19FormHostServiceInfo*;
+    _ZT*N4OHOS10AppExecFwk19FormHostServiceInfo*;
+
+    _ZN4OHOS10AppExecFwk22FormCrossDeviceRequest*;
+    _ZNK4OHOS10AppExecFwk22FormCrossDeviceRequest*;
+    _ZT*N4OHOS10AppExecFwk22FormCrossDeviceRequest*;
+
+    _ZN4OHOS10AppExecFwk22TemplateFormDetailInfo*;
+    _ZNK4OHOS10AppExecFwk22TemplateFormDetailInfo*;
+    _ZT*N4OHOS10AppExecFwk22TemplateFormDetailInfo*;
+
+    _ZN4OHOS10AppExecFwk23PeerFormHostServiceInfo*;
+    _ZNK4OHOS10AppExecFwk23PeerFormHostServiceInfo*;
+    _ZT*N4OHOS10AppExecFwk23PeerFormHostServiceInfo*;
+
+    _ZN4OHOS10AppExecFwk28PublishFormCrossDeviceResult*;
+    _ZNK4OHOS10AppExecFwk28PublishFormCrossDeviceResult*;
+    _ZT*N4OHOS10AppExecFwk28PublishFormCrossDeviceResult*;
+
+    # IPC framework template instantiations parameterized on this library's
+    # interfaces. They are ODR-identical weak definitions, but must stay
+    # visible so broker casts, IRemoteStub/IRemoteProxy base subobjects and
+    # their thunks resolve to this DSO (cfi_cross_dso type identity).
+    _ZN4OHOS11IRemoteStubI*;
+    _ZNK4OHOS11IRemoteStubI*;
+    _ZT*N4OHOS11IRemoteStubI*;
+
+    _ZN4OHOS12IRemoteProxyI*;
+    _ZNK4OHOS12IRemoteProxyI*;
+    _ZT*N4OHOS12IRemoteProxyI*;
+
+    _ZN4OHOS15BrokerDelegatorI*;
+    _ZNK4OHOS15BrokerDelegatorI*;
+    _ZT*N4OHOS15BrokerDelegatorI*;
+
+    # Non-template broker base class (vtable emitted here as the first
+    # non-inline definition site of the delegator hierarchies).
+    _ZT*N4OHOS19BrokerDelegatorBase*;
+
+    # OHOS::Parcel::ReadParcelable<T> overloads emitted here for the
+    # parcelables owned by this library (header-inline template, kept visible
+    # for ODR/CFI safety).
+    _ZN4OHOS6Parcel14ReadParcelableI*;
+    _ZNK4OHOS6Parcel14ReadParcelableI*;
+
+  local:
+    *;
+};

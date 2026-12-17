@@ -1,0 +1,43 @@
+# Copyright (c) 2026 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Exported symbols of libform_edit_extension_ani.z.so.
+# Consumers: libform_edit_extension.z.so, which dlopen()s this library and
+# dlsym()s OHOS_ETS_Form_Edit_Extension_Create by name
+# (see ets_form_edit_extension_instance.cpp).
+# Kept hidden: EtsFormEditExtensionImpl / EtsFormEditExtensionContext (used
+# only inside this library) and all other internal implementation symbols
+# (matched by the trailing local wildcard).
+
+{
+  global:
+    # Per exported class, three patterns are required:
+    #   _ZN  -- non-const member functions
+    #   _ZNK -- const member functions (mangles with K before N)
+    #   _ZT*N -- vtable/typeinfo/typeinfo-name/VTT (_ZTV/_ZTI/_ZTS/_ZTT) and
+    #            non-virtual/virtual thunks (_ZThn<off>_N/_ZTv<off>_N)
+
+    # ETS extension factory entry, resolved by dlsym from the base library
+    # (unmangled extern "C" symbol, ETS_EXPORT in ets_form_edit_extension.cpp)
+    OHOS_ETS_Form_Edit_Extension_Create;
+
+    # OHOS::AbilityRuntime::EtsFormEditExtension -- concrete class of the
+    # object returned by the factory; virtual overrides are dispatched via
+    # its vtable and cross-DSO CFI compares its typeinfo/typeinfo-name.
+    _ZN4OHOS14AbilityRuntime20EtsFormEditExtension*;
+    _ZNK4OHOS14AbilityRuntime20EtsFormEditExtension*;
+    _ZT*N4OHOS14AbilityRuntime20EtsFormEditExtension*;
+
+  local:
+    *;
+};

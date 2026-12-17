@@ -62,12 +62,6 @@ bool DoSomethingInterestingWithMyAPI(FuzzedDataProvider *fdp)
     AAFwk::Want want;
     formProviderCaller.OnAcquire(formProviderInfo, want, token);
 
-    // FormProviderCallerRecipient::OnRemoteDied
-    FormProviderCallerRecipient::RemoteDiedHandler handler = [](const wptr<IRemoteObject> &) {};
-    FormProviderCallerRecipient recipient(handler);
-    wptr<IRemoteObject> diedRemote = nullptr;
-    recipient.OnRemoteDied(diedRemote);
-
     // OnAcquire - strFormId non-empty branch: set PARAM_FORM_IDENTITY_KEY in want
     AAFwk::Want wantWithFormId;
     int64_t formIdForWant = fdp->ConsumeIntegralInRange<int64_t>(MIN_NUM, MAX_NUM);
