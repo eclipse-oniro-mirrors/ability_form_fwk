@@ -40,6 +40,13 @@
     _ZNK4OHOS10AppExecFwk8FormWant*;
     _ZT*N4OHOS10AppExecFwk8FormWant*;
 
+    # OHOS::AppExecFwk::FormIpcDispatchTable (IPC dispatch table singleton;
+    # consumed by libfws FormMgrService::Init, which installs the access
+    # checker via GetInstance/SetAccessChecker, and by FormMgrStub::OnRemoteRequest)
+    _ZN4OHOS10AppExecFwk20FormIpcDispatchTable*;
+    _ZNK4OHOS10AppExecFwk20FormIpcDispatchTable*;
+    _ZT*N4OHOS10AppExecFwk20FormIpcDispatchTable*;
+
     # OHOS::AppExecFwk::FormMgrProxy (IFormMgr client proxy)
     _ZN4OHOS10AppExecFwk12FormMgrProxy*;
     _ZNK4OHOS10AppExecFwk12FormMgrProxy*;
