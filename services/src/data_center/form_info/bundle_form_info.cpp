@@ -63,7 +63,8 @@ ErrCode BundleFormInfo::InitFromJson(const std::string &formInfoStoragesJson)
     return ERR_OK;
 }
 
-ErrCode BundleFormInfo::MergeStaticFormInfosLocked(FormInfoByAppIndex &formInfos, int32_t userId)
+ErrCode BundleFormInfo::MergeStaticFormInfosLocked(FormInfoByAppIndex &formInfos,
+    int32_t userId)
 {
     if (!formInfos.second.empty()) {
         std::vector<FormDBInfo> formDBInfos;
@@ -90,7 +91,7 @@ ErrCode BundleFormInfo::MergeStaticFormInfosLocked(FormInfoByAppIndex &formInfos
         bundleName_, userId, formInfos.first);
     HILOG_INFO("The new package of %{public}s does not contain a card, isBundleDistributed:%{public}d.",
         bundleName_.c_str(), isBundleDistributed);
-    if (IsBundleDistributed) {
+    if (isBundleDistributed) {
         ClearDistributedFormInfos(userId, formInfos.first);
     } else {
         // New version has no forms: drop only this instance's storage, keep other instances.
@@ -266,7 +267,6 @@ ErrCode BundleFormInfo::GetAllTemplateFormsInfo(std::vector<FormInfo> &formInfos
     int32_t appIndex = GetCurrentAppIndex();
     HILOG_DEBUG("[%{public}s]begin,bundleName:%{public}s, currentAppIndex:%{public}d",
         __FUNCTION__, bundleName_.c_str(), appIndex);
-
     std::shared_lock<std::shared_timed_mutex> guard(formInfosMutex_);
     for (const auto &item : formInfoStorages_) {
         if (item.appIndex != appIndex) {

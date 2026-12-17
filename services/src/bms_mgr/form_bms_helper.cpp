@@ -23,7 +23,7 @@
 #include "ipc_skeleton.h"
 #include "iservice_registry.h"
 #include "system_ability_definition.h"
-#include "parameter.h"
+#include "parameters.h"
 
 namespace OHOS {
 namespace AppExecFwk {
