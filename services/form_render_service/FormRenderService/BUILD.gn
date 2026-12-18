@@ -1,0 +1,23 @@
+# Copyright (c) 2026 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+
+import("//build/ohos.gni")
+import("//foundation/ability/form_fwk/form_fwk.gni")
+
+ohos_app("formrender_service_hap") {
+  build_profile = "./build-profile.json5"
+  build_level = "module"
+  build_modules = [ "entry" ]
+  assemble_type = "assembleHap"
+  sdk_home = "//prebuilts/ohos-sdk/linux"
+  sdk_type_name = [ "sdk.dir" ]
+
+  publicity_file = "../publicity.xml"
+  system_lib_deps = [ "//foundation/ability/form_fwk/services/form_render_service:formrender_service" ]
+  certificate_profile = "${form_render_service_path}/signature/formrender.p7b"
+  hap_name = "Form_Render_Service"
+  part_name = "form_fwk"
+  subsystem_name = "ability"
+  module_install_dir = "app/com.ohos.formrenderservice"
+}
