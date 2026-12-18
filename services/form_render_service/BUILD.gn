@@ -33,6 +33,9 @@ group("formrender_service_hap") {
 }
 
 ohos_shared_library("formrender") {
+  version_script = "libformrender.map"
+  # cfi_cross_dso: keep cross-DSO typeinfo/typeinfo-name and consumer-derived
+  # VTT/thunks visible in the map; re-check consumers after editing it.
   branch_protector_ret = "pac_ret"
 
   sanitize = {
@@ -143,6 +146,9 @@ ohos_shared_library("formrender") {
 }
 
 ohos_shared_library("formrender_service") {
+  version_script = "libformrender_service.map"
+  # cfi_cross_dso: keep cross-DSO typeinfo/typeinfo-name and consumer-derived
+  # VTT/thunks visible in the map; re-check consumers after editing it.
   branch_protector_ret = "pac_ret"
 
   sanitize = {

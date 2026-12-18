@@ -1,0 +1,45 @@
+# Copyright (c) 2026 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Exported symbols of libformrender_service.z.so.
+# Consumers: the Form_Render_Service hap (loaded by the ability runtime as the
+# FRS extension; no link-time or dlsym consumers of this library).
+# Kept hidden: FormRenderImpl and FormRenderServiceExtension (created and used
+# only inside this DSO; the extension is registered through the
+# __attribute__((constructor)) RegisterServiceExtensionCreator, whose execution
+# does not depend on symbol visibility), the unused header-only instantiations
+# of FormSupplyProxy / AAFwk::AbilityConnectionProxy broker statics (the proxy
+# classes live in libform_manager.z.so / libaafwk) and all libc++ template
+# instances (matched by the trailing local wildcard).
+# NOTE: do NOT hide the DelayedRefSingleton patterns below: both
+# libformrender_service and libformrender emit identical global template
+# objects; hiding either side would break dynamic interposition and create
+# duplicate singletons in the FRS process.
+
+{
+  global:
+    # OHOS::DelayedRefSingleton<FormRenderServiceMgr>::GetInstance()/instance_/
+    # mutex_ instantiated both here and in libformrender.z.so; libformrender is
+    # dlopened RTLD_GLOBAL first and wins the global scope, so both DSOs share
+    # one instance only while these stay exported here.
+    _ZN4OHOS19DelayedRefSingletonINS_10AppExecFwk10FormRender20FormRenderServiceMgrEE*;
+    _ZGVN4OHOS19DelayedRefSingletonINS_10AppExecFwk10FormRender20FormRenderServiceMgrEE*;
+
+    # OHOS::DelayedRefSingleton<FormRenderStatusMgr>: same interposition-sharing
+    # rationale as above.
+    _ZN4OHOS19DelayedRefSingletonINS_10AppExecFwk19FormRenderStatusMgrEE*;
+    _ZGVN4OHOS19DelayedRefSingletonINS_10AppExecFwk19FormRenderStatusMgrEE*;
+
+  local:
+    *;
+};

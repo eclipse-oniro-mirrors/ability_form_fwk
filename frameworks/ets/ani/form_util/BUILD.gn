@@ -20,6 +20,10 @@ config("formutil_ani_public_config") {
 }
 
 ohos_shared_library("formutil_ani") {
+  # cfi_cross_dso: keep cross-DSO typeinfo/typeinfo-name and consumer-derived
+  # VTT/thunks visible in the map; re-check consumers after editing it.
+  version_script = "libformutil_ani.map"
+
   branch_protector_ret = "pac_ret"
 
   sanitize = {

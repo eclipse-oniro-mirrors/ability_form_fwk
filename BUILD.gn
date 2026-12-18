@@ -500,6 +500,10 @@ config("fmskit_public_config") {
 }
 
 ohos_shared_library("fmskit_native") {
+  # cfi_cross_dso: keep cross-DSO typeinfo/typeinfo-name and consumer-derived
+  # VTT/thunks visible in the map; re-check consumers after editing it.
+  version_script = "libfmskit_native.map"
+
   branch_protector_ret = "pac_ret"
   branch_protector_frt = "bti"
 
@@ -602,6 +606,10 @@ config("fmskit_provider_public_config") {
 }
 
 ohos_shared_library("fmskit_provider_client") {
+  # cfi_cross_dso: keep cross-DSO typeinfo/typeinfo-name and consumer-derived
+  # VTT/thunks visible in the map; re-check consumers after editing it.
+  version_script = "libfmskit_provider_client.map"
+
   branch_protector_ret = "pac_ret"
   branch_protector_frt = "bti"
 
@@ -696,6 +704,10 @@ config("formmgr_sdk_config") {
 }
 
 ohos_shared_library("form_manager") {
+  # cfi_cross_dso: keep cross-DSO typeinfo/typeinfo-name and consumer-derived
+  # VTT/thunks visible in the map; re-check consumers after editing it.
+  version_script = "libform_manager.map"
+
   branch_protector_ret = "pac_ret"
 
   include_dirs = []
@@ -791,6 +803,10 @@ ohos_shared_library("form_manager") {
  
 ################################### form_utils ########################################
 ohos_shared_library("form_utils") {
+  # cfi_cross_dso: keep cross-DSO typeinfo/typeinfo-name and consumer-derived
+  # VTT/thunks visible in the map; re-check consumers after editing it.
+  version_script = "libform_utils.map"
+
   branch_protector_ret = "pac_ret"
  
   sanitize = {
@@ -863,6 +879,10 @@ ohos_shared_library("form_utils") {
 
 ################################### form_common_info ########################################
 ohos_shared_library("form_common_info") {
+  # cfi_cross_dso: keep cross-DSO typeinfo/typeinfo-name and consumer-derived
+  # VTT/thunks visible in the map; re-check consumers after editing it.
+  version_script = "libform_common_info.map"
+
   branch_protector_ret = "pac_ret"
   branch_protector_frt = "bti"
  
@@ -929,6 +949,10 @@ ohos_shared_library("form_common_info") {
 
 ################################### form_render_info ########################################
 ohos_shared_library("form_render_info") {
+  # cfi_cross_dso: keep cross-DSO typeinfo/typeinfo-name and consumer-derived
+  # VTT/thunks visible in the map; re-check consumers after editing it.
+  version_script = "libform_render_info.map"
+
   branch_protector_ret = "pac_ret"
   branch_protector_frt = "bti"
  

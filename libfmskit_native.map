@@ -1,0 +1,81 @@
+# Copyright (c) 2026 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Exported symbols of libfmskit_native.z.so.
+# Consumers: form_fwk napi/cj/ani bindings, ability_runtime (FormExtensionProviderClient),
+# arkui_ace_engine (card_frontend / formmenu / AceFormAbility), vendor services.
+# Kept hidden: standalone helper classes with no cross-DSO consumers
+# (FormHostCallerRecipient, FormProviderCallerRecipient -- verified by a full
+# search of ability_runtime, arkui_ace_engine and the form_fwk bindings) and
+# all other internal implementation symbols (matched by the trailing local wildcard).
+
+{
+  global:
+    # Per exported class, three patterns are required:
+    #   _ZN  -- non-const member functions
+    #   _ZNK -- const member functions (mangles with K before N)
+    #   _ZT*N -- vtable/typeinfo/typeinfo-name/VTT (_ZTV/_ZTI/_ZTS/_ZTT) and
+    #            non-virtual/virtual thunks (_ZThn<off>_N/_ZTv<off>_N)
+    # Missing _ZNK/_ZTT/_ZTh causes undefined symbols in consumers that derive
+    # from these classes (e.g. ability_runtime FormExtensionProviderClient).
+
+    # OHOS::AppExecFwk::FormMgr (+ nested FormMgrDeathRecipient, covered by this
+    # prefix; the nested class is exported because form_fwk TDD constructs it)
+    _ZN4OHOS10AppExecFwk7FormMgr*;
+    _ZNK4OHOS10AppExecFwk7FormMgr*;
+    _ZT*N4OHOS10AppExecFwk7FormMgr*;
+
+    # OHOS::AppExecFwk::FormErrors
+    _ZN4OHOS10AppExecFwk10FormErrors*;
+    _ZNK4OHOS10AppExecFwk10FormErrors*;
+    _ZT*N4OHOS10AppExecFwk10FormErrors*;
+
+    # OHOS::AppExecFwk::FormCallerMgr
+    _ZN4OHOS10AppExecFwk13FormCallerMgr*;
+    _ZNK4OHOS10AppExecFwk13FormCallerMgr*;
+    _ZT*N4OHOS10AppExecFwk13FormCallerMgr*;
+
+    # OHOS::AppExecFwk::FormHostClient
+    _ZN4OHOS10AppExecFwk14FormHostClient*;
+    _ZNK4OHOS10AppExecFwk14FormHostClient*;
+    _ZT*N4OHOS10AppExecFwk14FormHostClient*;
+
+    # OHOS::AppExecFwk::FormHostCaller (FormHostCallerRecipient is a standalone
+    # class used only inside this library, intentionally hidden)
+    _ZN4OHOS10AppExecFwk14FormHostCaller*;
+    _ZNK4OHOS10AppExecFwk14FormHostCaller*;
+    _ZT*N4OHOS10AppExecFwk14FormHostCaller*;
+
+    # OHOS::AppExecFwk::FormProviderCaller (FormProviderCallerRecipient is a
+    # standalone class used only inside this library, intentionally hidden)
+    _ZN4OHOS10AppExecFwk18FormProviderCaller*;
+    _ZNK4OHOS10AppExecFwk18FormProviderCaller*;
+    _ZT*N4OHOS10AppExecFwk18FormProviderCaller*;
+
+    # OHOS::AppExecFwk::FormProviderClient
+    _ZN4OHOS10AppExecFwk18FormProviderClient*;
+    _ZNK4OHOS10AppExecFwk18FormProviderClient*;
+    _ZT*N4OHOS10AppExecFwk18FormProviderClient*;
+
+    # OHOS::DelayedRefSingleton<T>::GetInstance()/instance_/mutex_ instantiated
+    # here for FormMgr/FormErrors/FormCallerMgr; consumers re-instantiate the
+    # template and their references must bind to these definitions.
+    _ZN4OHOS19DelayedRefSingleton*;
+
+    # OHOS::AppExecFwk::FormEventHiAppEvent (used by form_provider napi; it has
+    # only static non-virtual members, so no _ZNK/_ZT*N rules are needed)
+    _ZN4OHOS10AppExecFwk19FormEventHiAppEvent*;
+
+  local:
+    *;
+};

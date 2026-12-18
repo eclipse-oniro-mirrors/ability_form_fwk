@@ -1,0 +1,48 @@
+# Copyright (c) 2026 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Exported symbols of libform_common.z.so.
+# Consumers: form_fwk internal only -- libfms.z.so (form_mgr/host/provider/status queues,
+# form_serial_queue, form_publish_router), libformrender.z.so and libformrender_service.z.so.
+# Kept hidden: anonymous-namespace helpers (Convert2FfrtQos, status/event string maps) and
+# all other internal implementation symbols (matched by the trailing local wildcard).
+# Note: these classes have no const member functions and are non-polymorphic
+# today; the _ZNK/_ZT*N rules below are defensive so that a future const or
+# virtual function cannot be silently hidden.
+# If any of them gains such members, re-check its cross-DSO consumers.
+
+{
+  global:
+    # OHOS::AppExecFwk::Common::FormBaseSerialQueue
+    _ZN4OHOS10AppExecFwk6Common19FormBaseSerialQueue*;
+    _ZNK4OHOS10AppExecFwk6Common19FormBaseSerialQueue*;
+    _ZT*N4OHOS10AppExecFwk6Common19FormBaseSerialQueue*;
+
+    # OHOS::AppExecFwk::Common::FormSingletonQueueBase
+    _ZN4OHOS10AppExecFwk6Common22FormSingletonQueueBase*;
+    _ZNK4OHOS10AppExecFwk6Common22FormSingletonQueueBase*;
+    _ZT*N4OHOS10AppExecFwk6Common22FormSingletonQueueBase*;
+
+    # OHOS::AppExecFwk::FormStatusPrint
+    _ZN4OHOS10AppExecFwk15FormStatusPrint*;
+    _ZNK4OHOS10AppExecFwk15FormStatusPrint*;
+    _ZT*N4OHOS10AppExecFwk15FormStatusPrint*;
+
+    # OHOS::AppExecFwk::Common::FormTimeUtil
+    _ZN4OHOS10AppExecFwk6Common12FormTimeUtil*;
+    _ZNK4OHOS10AppExecFwk6Common12FormTimeUtil*;
+    _ZT*N4OHOS10AppExecFwk6Common12FormTimeUtil*;
+
+  local:
+    *;
+};
