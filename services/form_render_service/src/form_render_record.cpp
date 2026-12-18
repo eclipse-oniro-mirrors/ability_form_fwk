@@ -556,7 +556,12 @@ bool FormRenderRecord::CreateRuntime(const FormJsInfo &formJsInfo)
         return true;
     }
 
-    if (eventRunner_ == nullptr) {
+    std::shared_ptr<EventRunner> eventRunner;
+    {
+        std::lock_guard<std::mutex> lock(eventHandlerMutex_);
+        eventRunner = eventRunner_;
+    }
+    if (eventRunner == nullptr) {
         HILOG_ERROR("null eventRunner_");
         return false;
     }
@@ -565,7 +570,7 @@ bool FormRenderRecord::CreateRuntime(const FormJsInfo &formJsInfo)
     options.bundleName = formJsInfo.bundleName;
     options.codePath = Constants::LOCAL_CODE_PATH;
     BundleInfo bundleInfo;
-    options.eventRunner = eventRunner_;
+    options.eventRunner = eventRunner;
     options.hapPath = formJsInfo.jsFormCodePath;
     options.loadAce = true;
     options.isBundle = true;

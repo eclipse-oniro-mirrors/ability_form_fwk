@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025 Huawei Device Co., Ltd.
+ * Copyright (c) 2023-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -709,7 +709,10 @@ void FormRenderServiceMgr::ConfirmUnlockState(Want &renderWant)
             }
         }
     } else if (renderWant.GetBoolParam(Constants::FORM_RENDER_WITHOUT_UNLOCK_STATE, false)) {
-        HILOG_WARN("The current form allow render without unlocked");
+        // The only trusted source of this key is the form manager service for system multi-app forms.
+        // Log the supplier uid for audit.
+        std::string uid = renderWant.GetStringParam(Constants::FORM_SUPPLY_UID);
+        HILOG_WARN("The current form allow render without unlocked, uid:%{public}s", uid.c_str());
         renderWant.SetParam(Constants::FORM_RENDER_STATE, true);
     }
 }

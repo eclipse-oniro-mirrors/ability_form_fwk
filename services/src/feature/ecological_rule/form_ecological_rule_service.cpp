@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023 Huawei Device Co., Ltd.
+ * Copyright (c) 2023-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -112,10 +112,19 @@ int32_t FormEcologicalRuleClient::IsSupportPublishForm(const std::vector<OHOS::A
         HILOG_DEBUG("empty callerInfoPackageName,bSupport=true");
         return 0;
     }
-    if (!CheckConnectService()) {
+    sptr<IFormEcologicalRule> proxy;
+    {
+        std::lock_guard<std::mutex> lock(instanceLock_);
+        if (ecologicalRuleMgrServiceProxy_ == nullptr) {
+            ecologicalRuleMgrServiceProxy_ = ConnectService();
+        }
+        proxy = ecologicalRuleMgrServiceProxy_;
+    }
+    if (proxy == nullptr) {
+        HILOG_ERROR("Connect SA Failed");
         return -1;
     }
-    int32_t res = ecologicalRuleMgrServiceProxy_->IsSupportPublishForm(wants, callerInfo, bSupport);
+    int32_t res = proxy->IsSupportPublishForm(wants, callerInfo, bSupport);
     HILOG_DEBUG("IsSupportPublishForm end,bSupport = %{public}d", bSupport);
     return res;
 }

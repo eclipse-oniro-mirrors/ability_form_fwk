@@ -43,6 +43,7 @@ public:
 
     void UnregisterObserver()
     {
+        std::lock_guard<std::shared_mutex> guard(eventMapMutex_);
         if (eventHandler_ != nullptr) {
             eventHandler_->UnregisterEventTimeoutObserver(shared_from_this());
             eventHandler_ = nullptr;

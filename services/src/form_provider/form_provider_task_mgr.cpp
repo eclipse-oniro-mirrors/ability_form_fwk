@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025 Huawei Device Co., Ltd.
+ * Copyright (c) 2025-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -221,10 +221,15 @@ void FormProviderTaskMgr::PostSizeChangedTask(const int64_t formId, const int32_
     const Rect &newRect, const Want &want, const sptr<IRemoteObject> &remoteObject)
 {
     HILOG_INFO("[%{public}s]Call", __FUNCTION__);
+    auto connectId = want.GetIntParam(Constants::FORM_CONNECT_ID, 0);
     auto sizeChangedFunc = [formId, newDimension, newRect, want, remoteObject]() {
         FormProviderTaskMgr::GetInstance().NotifySizeChanged(formId, newDimension, newRect, want, remoteObject);
     };
-    FormProviderQueue::GetInstance().ScheduleTask(FORM_TASK_DELAY_TIME, sizeChangedFunc);
+    if (!FormProviderQueue::GetInstance().ScheduleTask(FORM_TASK_DELAY_TIME, sizeChangedFunc)) {
+        // The task will never run, so remove the connection directly to avoid leaking it.
+        HILOG_ERROR("ScheduleTask failed, remove connection directly, connectId:%{public}d", connectId);
+        RemoveConnection(connectId);
+    }
 }
 
 /**

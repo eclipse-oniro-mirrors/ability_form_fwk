@@ -1177,12 +1177,20 @@ ani_object EtsFormRouterProxyMgr::CreateFormOverflowInfo(ani_env *env, AppExecFw
     // Objects are created in the caller's local scope: an inner scope would
     // leave the returned reference dangling after DestroyLocalScope.
     ani_object area = CreateAniObject(env, ETS_RECT_NAME);
+    if (area == nullptr) {
+        HILOG_ERROR("[%{public}s]CreateAniObject area failed", __FUNCTION__);
+        return nullptr; // No DestroyLocalScope here: the scope is owned by RequestOverflowInner.
+    }
     SetPropertyDoubleByName(env, area, FORM_HOST_RECT_LEFT, overflowInfo.area.left);
     SetPropertyDoubleByName(env, area, FORM_HOST_RECT_TOP, overflowInfo.area.top);
     SetPropertyDoubleByName(env, area, FORM_HOST_RECT_WIDTH, overflowInfo.area.width);
     SetPropertyDoubleByName(env, area, FORM_HOST_RECT_HEIGHT, overflowInfo.area.height);
 
     ani_object object = CreateAniObject(env, ETS_OVERFLOWINFO_NAME);
+    if (object == nullptr) {
+        HILOG_ERROR("[%{public}s]CreateAniObject object failed", __FUNCTION__);
+        return nullptr; // Same as above; area is released by the caller's scope.
+    }
     SetPropertyByName(env, object, FORM_HOST_OVERFLOWINFO_AREA, area);
     SetPropertyIntByName(env, object, FORM_HOST_OVERFLOWINFO_DURATION, overflowInfo.duration);
     SetPropertyBoolByName(env, object, FORM_HOST_OVERFLOWINFO_USEDEFAULTANIMATION, overflowInfo.useDefaultAnimation);
@@ -1821,13 +1829,23 @@ void AcquireFormState([[maybe_unused]] ani_env *env, ani_object wantObject, ani_
                 return;
             }
 
+            // The task body has no native method frame, so local references created
+            // inside InnerAcquireFormState are not released automatically.
+            ani_size nrRefs = REFERENCES_MAX_NUMBER;
+            if (env->CreateLocalScope(nrRefs) != ANI_OK) {
+                HILOG_ERROR("[%{public}s]CreateLocalScope failed", __FUNCTION__);
+                std::call_once(*grefOnceFlag, [&]() { DeleteGlobalReference(env, callbackRef); });
+                return;
+            }
             bool result = InnerAcquireFormState(env, callbackRef, state, want);
             if (!result) {
                 HILOG_ERROR("[%{public}s]Cannot call callback", __FUNCTION__);
+                env->DestroyLocalScope();
                 std::call_once(*grefOnceFlag, [&]() { DeleteGlobalReference(env, callbackRef); });
                 PrepareExceptionAndThrow(env, static_cast<int32_t>(ERR_APPEXECFWK_FORM_COMMON_CODE));
                 return;
             }
+            env->DestroyLocalScope();
 
             std::call_once(*grefOnceFlag, [&]() {
                 if (!DeleteGlobalReference(env, callbackRef)) {

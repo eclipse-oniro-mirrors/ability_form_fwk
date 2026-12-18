@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023 Huawei Device Co., Ltd.
+ * Copyright (c) 2023-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -103,6 +103,10 @@ ErrCode FormRenderMgr::RenderForm(
     }
     if (!renderState && AllowPreLoad(formRecord, want)) {
         want.SetParam(Constants::FORM_RENDER_WITHOUT_UNLOCK_STATE, true);
+    } else {
+        // Clear the key injected by the caller when not authorized to render without unlock,
+        // preventing the render service from being bypassed by a forged key.
+        want.RemoveParam(Constants::FORM_RENDER_WITHOUT_UNLOCK_STATE);
     }
 
     want.SetParam(Constants::FORM_LOCATION_KEY, static_cast<int32_t>(formRecord.formLocation));

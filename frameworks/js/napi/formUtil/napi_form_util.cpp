@@ -481,7 +481,11 @@ napi_value RetErrMsgForPromise(AsyncErrMsgCallbackInfo* asyncCallbackInfo)
     napi_env env = asyncCallbackInfo->env;
     napi_deferred deferred;
     napi_value promise;
-    NAPI_CALL(env, napi_create_promise(env, &deferred, &promise));
+    if (napi_create_promise(env, &deferred, &promise) != napi_ok) {
+        HILOG_ERROR("[%{public}s]create promise failed", __FUNCTION__);
+        delete asyncCallbackInfo;
+        return nullptr;
+    }
     asyncCallbackInfo->deferred = deferred;
 
     napi_value resourceName;

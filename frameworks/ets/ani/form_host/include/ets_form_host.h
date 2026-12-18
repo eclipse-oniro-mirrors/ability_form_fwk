@@ -69,12 +69,21 @@ public:
                 return;
             }
 
+            // Same value as REFERENCES_MAX_NUMBER in ets_form_host.cpp, which is not
+            // visible in this header.
+            constexpr ani_size nrRefs = 16;
+            if (env->CreateLocalScope(nrRefs) != ANI_OK) {
+                HILOG_ERROR("CreateLocalScope failed");
+                return;
+            }
             ani_object aniWant = AppExecFwk::WrapWant(env, want);
             auto res = FormAniUtil::InvokeCallback(env, static_cast<ani_object>(sharedThis->m_callback), aniWant);
             if (!res) {
                 HILOG_ERROR("Cannot call callback");
+                env->DestroyLocalScope();
                 return;
             }
+            env->DestroyLocalScope();
         });
     }
 

@@ -92,9 +92,10 @@ ani_object EtsFormEditExtensionContext::CreateEtsFormEditExtensionContext(
         return nullptr;
     }
     std::unique_ptr<EtsFormEditExtensionContext> etsContext = std::make_unique<EtsFormEditExtensionContext>(context);
-    if ((status = env->Object_New(cls, method, &contextObj, reinterpret_cast<ani_long>(etsContext.release()))) !=
-        ANI_OK) {
+    ani_long nativePtr = reinterpret_cast<ani_long>(etsContext.release());
+    if ((status = env->Object_New(cls, method, &contextObj, nativePtr)) != ANI_OK) {
         HILOG_ERROR("[%{public}s]status:%{public}d", __FUNCTION__, status);
+        delete reinterpret_cast<EtsFormEditExtensionContext *>(nativePtr);
         return nullptr;
     }
 
