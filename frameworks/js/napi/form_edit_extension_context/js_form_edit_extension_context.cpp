@@ -34,12 +34,12 @@ namespace {
 constexpr size_t ARGC_ONE = 1;
 constexpr size_t ARGC_TWO = 2;
 constexpr int32_t INDEX_ZERO = 0;
-constexpr const char *ERR_MSG_PARAMS_ERROR = "Params error";
+constexpr const char *ERR_MSG_PARAMS_ERROR = "Parameter error. The parameter count is incorrect.";
 constexpr const char *ERR_MSG_INVALID_COLOR_VALUE = "Invalid color value";
 constexpr const char *ERR_MSG_INTERNAL_ERROR = "Internal error";
 constexpr const char *ERR_MSG_IPC_ERROR = "An IPC connection error happened.";
 constexpr const char *ERR_MSG_CONTEXT_RELEASED = "context has released";
-constexpr const char *ERR_MSG_PARSE_WANT_FAILED = "Parse param want failed, want must be Want";
+constexpr const char *ERR_MSG_PARSE_WANT_FAILED = "Parameter error. Parse param want failed, want must be Want";
 constexpr int32_t INDEX_ONE = 1;
 constexpr bool HISTOGRAM_BOOLEAN_SAMPLE = true;
 constexpr size_t COLOR_LEN_RGB = 7;
