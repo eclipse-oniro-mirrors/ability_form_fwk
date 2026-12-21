@@ -461,8 +461,9 @@ napi_value JsFormProvider::OnSetFormNextRefreshTime(napi_env env, size_t argc, n
     HILOG_DEBUG("[%{public}s]%{public}s is called", __FUNCTION__, __FUNCTION__);
     if (argc < ARGS_SIZE_TWO || argc > ARGS_SIZE_THREE) {
         HILOG_ERROR("[%{public}s]wrong number of arguments", __FUNCTION__);
-        NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "2 or 3");
-        return CreateJsUndefined(env);
+        napi_value jsNull = nullptr;
+        NAPI_CALL(env, napi_get_null(env, &jsNull));
+        return jsNull;
     }
     int32_t errCode = ERR_OK;
     int64_t formId = 0;
@@ -509,8 +510,9 @@ napi_value JsFormProvider::OnUpdateForm(napi_env env, size_t argc, napi_value* a
     HILOG_DEBUG("[%{public}s]%{public}s is called", __FUNCTION__, __FUNCTION__);
     if (argc < ARGS_SIZE_TWO || argc > ARGS_SIZE_THREE) {
         HILOG_ERROR("[%{public}s]wrong number of arguments", __FUNCTION__);
-        NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "2 or 3");
-        return CreateJsUndefined(env);
+        napi_value jsNull = nullptr;
+        NAPI_CALL(env, napi_get_null(env, &jsNull));
+        return jsNull;
     }
     int32_t errCode = ERR_OK;
     int64_t formId = 0;
