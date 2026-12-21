@@ -94,11 +94,11 @@ const std::map<int32_t, int32_t> ERROR_CODE_MAP = {
 const std::map<int32_t, std::string> CODE_MSG_MAP = {
     { ERR_OK, "success" },
     { ERR_COMMON, "internal error" },
-    { ERR_PERMISSION_DENY, "Permission verification failed. The application does not have the permission required to call the API." },
+    { ERR_PERMISSION_DENY, "does not have permission to use forms" },
     { ERR_GET_INFO_FAILED, "failed to obtain the configuration information" },
     { ERR_GET_BUNDLE_FAILED, "failed to obtain the bundle information" },
     { ERR_GET_LAYOUT_FAILED, "failed to initialize the form layout" },
-    { ERR_ADD_INVALID_PARAM, "Parameter error. invalid input parameter during form operation" },
+    { ERR_ADD_INVALID_PARAM, "invalid input parameter during form operation" },
     { ERR_CFG_NOT_MATCH_ID, "the form id is different from that obtained for the first time" },
     { ERR_NOT_EXIST_ID, "the ID of the form to be operated does not exist" },
     { ERR_BIND_PROVIDER_FAILED, "failed to bind the Form Manager Service to the provider service" },
