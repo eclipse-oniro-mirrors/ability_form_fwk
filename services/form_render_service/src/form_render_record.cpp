@@ -566,20 +566,7 @@ bool FormRenderRecord::CreateRuntime(const FormJsInfo &formJsInfo)
         return false;
     }
 
-    AbilityRuntime::Runtime::Options options;
-    options.bundleName = formJsInfo.bundleName;
-    options.codePath = Constants::LOCAL_CODE_PATH;
-    BundleInfo bundleInfo;
-    options.eventRunner = eventRunner;
-    options.hapPath = formJsInfo.jsFormCodePath;
-    options.loadAce = true;
-    options.isBundle = true;
-    options.isUnique = true;
-    options.isFormRender = true;
-    options.moduleCheckerDelegate = std::make_shared<FormModuleChecker>();
-
-    SetPkgContextInfoMap(formJsInfo, options);
-
+    AbilityRuntime::Runtime::Options options = CreateRuntimeOptions(formJsInfo, eventRunner);
     runtime_ = std::make_shared<JsFormRuntime>();
     if (runtime_ == nullptr) {
         HILOG_ERROR("[%{public}s]Create runtime Failed", __FUNCTION__);
@@ -608,6 +595,23 @@ bool FormRenderRecord::CreateRuntime(const FormJsInfo &formJsInfo)
     runtime_->SetTemplateFormImperativeFwk(target);
     RegisterUncatchableErrorHandler();
     return true;
+}
+
+AbilityRuntime::Runtime::Options FormRenderRecord::CreateRuntimeOptions(const FormJsInfo &formJsInfo,
+    const std::shared_ptr<EventRunner> &eventRunner)
+{
+    AbilityRuntime::Runtime::Options options;
+    options.bundleName = formJsInfo.bundleName;
+    options.codePath = Constants::LOCAL_CODE_PATH;
+    options.eventRunner = eventRunner;
+    options.hapPath = formJsInfo.jsFormCodePath;
+    options.loadAce = true;
+    options.isBundle = true;
+    options.isUnique = true;
+    options.isFormRender = true;
+    options.moduleCheckerDelegate = std::make_shared<FormModuleChecker>();
+    SetPkgContextInfoMap(formJsInfo, options);
+    return options;
 }
 
 bool FormRenderRecord::UpdateRuntime(const FormJsInfo &formJsInfo)

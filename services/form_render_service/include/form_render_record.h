@@ -196,6 +196,9 @@ private:
 
     bool CreateRuntime(const FormJsInfo &formJsInfo);
 
+    AbilityRuntime::Runtime::Options CreateRuntimeOptions(const FormJsInfo &formJsInfo,
+        const std::shared_ptr<EventRunner> &eventRunner);
+
     bool UpdateRuntime(const FormJsInfo &formJsInfo);
 
     bool SetPkgContextInfoMap(const FormJsInfo &formJsInfo, AbilityRuntime::Runtime::Options &options);
