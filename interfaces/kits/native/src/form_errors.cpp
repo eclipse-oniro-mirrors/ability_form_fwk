@@ -237,7 +237,8 @@ static const std::unordered_map<int32_t, FormErrInfo> FORM_ERROR_CODES = {
         ERR_APPEXECFWK_FORM_PERMISSION_DENY_BUNDLE,
         {
             ERR_FORM_EXTERNAL_PERMISSION_DENIED,
-            "Permission verification failed: get bundle info, missing Permission: ohos.permission.GET_BUNDLE_INFO_PRIVILEGED"
+            "Permission verification failed: get bundle info, missing Permission: "
+            "ohos.permission.GET_BUNDLE_INFO_PRIVILEGED"
         }
     },
     {
@@ -310,7 +311,8 @@ static const std::unordered_map<int32_t, FormErrInfo> FORM_ERROR_CODES = {
         ERR_APPEXECFWK_FORM_PERMISSION_DENY_CUSTOM_CONFIG,
         {
             ERR_FORM_EXTERNAL_PERMISSION_DENIED,
-            "Permission verification failed: customize form config, missing Permission: ohos.permission.FORM_CUSTOM_CONFIG"
+            "Permission verification failed: customize form config, missing Permission: "
+            "ohos.permission.FORM_CUSTOM_CONFIG"
         }
     },
     {
@@ -320,7 +322,8 @@ static const std::unordered_map<int32_t, FormErrInfo> FORM_ERROR_CODES = {
         ERR_APPEXECFWK_FORM_PERMISSION_DENY_UPDATE_FORM_CROSS_BUNDLE,
         {
             ERR_FORM_EXTERNAL_PERMISSION_DENIED,
-            "Permission verification failed: update form cross bundle, missing Permission: ohos.permission.UPDATE_FORM_CROSS_BUNDLE"
+            "Permission verification failed: update form cross bundle, missing Permission: "
+            "ohos.permission.UPDATE_FORM_CROSS_BUNDLE"
         }
     },
     {
@@ -330,7 +333,8 @@ static const std::unordered_map<int32_t, FormErrInfo> FORM_ERROR_CODES = {
         ERR_APPEXECFWK_FORM_PERMISSION_DENY_AGENT_REQUIRE_FORM,
         {
             ERR_FORM_EXTERNAL_PERMISSION_DENIED,
-            "Permission verification failed: request form as agent, missing Permission: ohos.permission.AGENT_REQUIRE_FORM"
+            "Permission verification failed: request form as agent, missing Permission: "
+            "ohos.permission.AGENT_REQUIRE_FORM"
         }
     },
     {
