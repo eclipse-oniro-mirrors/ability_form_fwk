@@ -41,7 +41,7 @@ static const std::unordered_map<int32_t, FormErrInfo> FORM_ERROR_CODES = {
         {
             ERR_FORM_EXTERNAL_PERMISSION_DENIED,
             "Permission verification failed: operate form, missing Permission: "
-            "ohos.permission.REQUIRE_FORM or ohos.permission.INTERACT_ACROSS_LOCAL_ACCOUNTS"
+            "ohos.permission.REQUIRE_FORM or ohos.permission.INTERACT_ACROSS_LOCAL_ACCOUNTS."
         }
     },
     {
@@ -238,7 +238,7 @@ static const std::unordered_map<int32_t, FormErrInfo> FORM_ERROR_CODES = {
         {
             ERR_FORM_EXTERNAL_PERMISSION_DENIED,
             "Permission verification failed: get bundle info, missing Permission: "
-            "ohos.permission.GET_BUNDLE_INFO_PRIVILEGED"
+            "ohos.permission.GET_BUNDLE_INFO_PRIVILEGED."
         }
     },
     {
@@ -312,7 +312,7 @@ static const std::unordered_map<int32_t, FormErrInfo> FORM_ERROR_CODES = {
         {
             ERR_FORM_EXTERNAL_PERMISSION_DENIED,
             "Permission verification failed: customize form config, missing Permission: "
-            "ohos.permission.FORM_CUSTOM_CONFIG"
+            "ohos.permission.FORM_CUSTOM_CONFIG."
         }
     },
     {
@@ -323,7 +323,7 @@ static const std::unordered_map<int32_t, FormErrInfo> FORM_ERROR_CODES = {
         {
             ERR_FORM_EXTERNAL_PERMISSION_DENIED,
             "Permission verification failed: update form cross bundle, missing Permission: "
-            "ohos.permission.UPDATE_FORM_CROSS_BUNDLE"
+            "ohos.permission.UPDATE_FORM_CROSS_BUNDLE."
         }
     },
     {
@@ -334,7 +334,7 @@ static const std::unordered_map<int32_t, FormErrInfo> FORM_ERROR_CODES = {
         {
             ERR_FORM_EXTERNAL_PERMISSION_DENIED,
             "Permission verification failed: request form as agent, missing Permission: "
-            "ohos.permission.AGENT_REQUIRE_FORM"
+            "ohos.permission.AGENT_REQUIRE_FORM."
         }
     },
     {
