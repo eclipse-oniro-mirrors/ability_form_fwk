@@ -401,7 +401,8 @@ static const std::unordered_map<int32_t, FormErrInfo> FORM_ERROR_CODES = {
 
 static const std::unordered_map<int32_t, std::string> EXTERNAL_ERR_RELATED_MSG = {
     { ERR_OK,                                         "success" },
-    { ERR_FORM_EXTERNAL_PERMISSION_DENIED,            "Permission verification failed. The application does not have the permission required to call the API." },
+    { ERR_FORM_EXTERNAL_PERMISSION_DENIED,            "Permission verification failed. The application does not have the "
+        "permission required to call the API." },
     { ERR_FORM_EXTERNAL_PARAM_INVALID,                "Parameter error. Possible causes: 1. Mandatory parameters are "
         "left unspecified; 2. Incorrect parameter types; 3. Parameter verification failed." },
     { ERR_FORM_EXTERNAL_SYSTEMCAP_ERROR,              "Capability not supported because of "
