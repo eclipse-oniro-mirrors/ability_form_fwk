@@ -484,6 +484,7 @@ napi_value RetErrMsgForPromise(AsyncErrMsgCallbackInfo* asyncCallbackInfo)
     if (napi_create_promise(env, &deferred, &promise) != napi_ok) {
         HILOG_ERROR("[%{public}s]create promise failed", __FUNCTION__);
         delete asyncCallbackInfo;
+        GET_AND_THROW_LAST_ERROR(env);
         return nullptr;
     }
     asyncCallbackInfo->deferred = deferred;
