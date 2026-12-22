@@ -39,6 +39,7 @@ namespace {
 constexpr int DISTRIBUTED_BUNDLE_MODULE_LENGTH = 2;
 constexpr const char *FORM_METADATA_NAME = "ohos.extension.form";
 constexpr const char *TEMPLATE_FORM_METADATA_NAME = "ohos.extension.templateForm";
+constexpr const char *ENABLE_TINT_METADATA_NAME = "ohos.extension.form.enableTint";
 // Matches BundleMgrClientImpl::PROFILE_FILE_PREFIX (bundle_mgr_client_impl.cpp:41).
 constexpr const char *PROFILE_FILE_PREFIX = "$profile:";
 constexpr size_t PROFILE_FILE_PREFIX_LEN = 9;
@@ -50,6 +51,22 @@ constexpr uint32_t GET_BUNDLE_INFO_WITH_ALL_EXTENSIONS =
     static_cast<uint32_t>(GetBundleInfoFlag::GET_BUNDLE_INFO_WITH_APPLICATION) |
     static_cast<uint32_t>(GetBundleInfoFlag::GET_BUNDLE_INFO_EXCLUDE_EXT) |
     static_cast<uint32_t>(GetBundleInfoFlag::GET_BUNDLE_INFO_WITH_DISABLE);
+
+BoolEnum GetEnableTintFromMetadata(const std::vector<Metadata> &metadata)
+{
+    for (const auto &data : metadata) {
+        if (data.name != ENABLE_TINT_METADATA_NAME) {
+            continue;
+        }
+        if (data.value == "true") {
+            return BoolEnum::BOOL_TRUE;
+        }
+        if (data.value == "false") {
+            return BoolEnum::BOOL_FALSE;
+        }
+    }
+    return BoolEnum::BOOL_UNSPECIFIED;
+}
 }  // namespace
 
 bool FormInfoHelper::LoadSharedModuleInfo(const BundleInfo &bundleInfo, HapModuleInfo &shared)
@@ -126,9 +143,13 @@ ErrCode FormInfoHelper::LoadFormConfigInfoByBundleNames(const std::vector<std::s
     return ERR_OK;
 }
 
-void FormInfoHelper::ResolveEnableTint(FormInfo &formInfo, bool isSystemApp)
+void FormInfoHelper::ResolveEnableTint(FormInfo &formInfo, bool isSystemApp,
+    const std::vector<Metadata> &metadata)
 {
     if (isSystemApp) {
+        if (formInfo.enableTint == BoolEnum::BOOL_UNSPECIFIED) {
+            formInfo.enableTint = GetEnableTintFromMetadata(metadata);
+        }
         if (formInfo.enableTint == BoolEnum::BOOL_UNSPECIFIED) {
             formInfo.enableTint = BoolEnum::BOOL_TRUE;
         }
@@ -343,7 +364,7 @@ void FormInfoHelper::LoadFormInfos(std::vector<FormInfo> &formInfos, const Bundl
         formInfo.bundleType = bundleInfo.applicationInfo.bundleType;
         formInfo.privacyLevel = privacyLevel;
         formInfo.isTemplateForm = extraFormInfo.isTemplateForm;
-        ResolveEnableTint(formInfo, bundleInfo.applicationInfo.isSystemApp);
+        ResolveEnableTint(formInfo, bundleInfo.applicationInfo.isSystemApp, extensionInfo.metadata);
         PrintLoadStageFormConfigInfo(formInfo, extraFormInfo.isDistributedForm);
         formInfos.emplace_back(std::move(formInfo));
     }

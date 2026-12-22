@@ -44,7 +44,8 @@ public:
     static ErrCode LoadStageFormConfigInfo(
         const BundleInfo &bundleInfo, std::vector<FormInfo> &formInfos, int32_t userId = Constants::INVALID_USER_ID);
 
-    static void ResolveEnableTint(FormInfo &formInfo, bool isSystemApp);
+    static void ResolveEnableTint(FormInfo &formInfo, bool isSystemApp,
+        const std::vector<Metadata> &metadata);
 
 private:
     static bool IsAccountMetadataEnabled(const BundleInfo &bundleInfo,
