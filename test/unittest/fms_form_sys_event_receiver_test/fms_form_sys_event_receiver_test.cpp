@@ -641,8 +641,7 @@ HWTEST_F(FmsFormSysEventReceiverTest, OnReceiveEvent_DeviceModeChange_003, TestS
     EXPECT_NO_FATAL_FAILURE(testCase->OnReceiveEvent(eventData));
     // Early return happens on the calling thread; give the queue a window to prove no task leaked.
     std::this_thread::sleep_for(std::chrono::milliseconds(RELOAD_POLL_INTERVAL_MS));
-    EXPECT_FALSE(IsReloadTriggered(expectedUserId))
-        << "empty-action event must not trigger any reload chain";
+    EXPECT_FALSE(IsReloadTriggered(expectedUserId)) << "empty-action event must not trigger any reload chain";
 
     GTEST_LOG_(INFO) << "on_receive_event_device_mode_change_003 end";
 }
