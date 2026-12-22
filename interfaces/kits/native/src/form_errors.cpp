@@ -37,7 +37,7 @@ static const std::unordered_map<int32_t, FormErrInfo> FORM_ERROR_CODES = {
         ERR_APPEXECFWK_FORM_COMMON_CODE,
         {
             ERR_FORM_EXTERNAL_FUNCTIONAL_ERROR,
-            "An internal functional error occurred.internal error in form framework."
+            "An internal functional error occurred. internal error in form framework."
         }
     },
     {
@@ -119,7 +119,7 @@ static const std::unordered_map<int32_t, FormErrInfo> FORM_ERROR_CODES = {
     },
     {
         ERR_APPEXECFWK_FORM_BIND_PROVIDER_FAILED,
-        { ERR_FORM_EXTERNAL_FUNCTIONAL_ERROR, "An internal functional error occurred.fms bind provider failed." }
+        { ERR_FORM_EXTERNAL_FUNCTIONAL_ERROR, "An internal functional error occurred. fms bind provider failed." }
     },
     {
         ERR_APPEXECFWK_FORM_MAX_SYSTEM_FORMS,
@@ -176,11 +176,11 @@ static const std::unordered_map<int32_t, FormErrInfo> FORM_ERROR_CODES = {
     },
     {
         ERR_APPEXECFWK_FORM_GET_HOST_FAILED,
-        { ERR_FORM_EXTERNAL_FUNCTIONAL_ERROR, "An internal functional error occurred.no form host ability found." }
+        { ERR_FORM_EXTERNAL_FUNCTIONAL_ERROR, "An internal functional error occurred. no form host ability found." }
     },
     {
         ERR_APPEXECFWK_FORM_GET_FMS_FAILED,
-        { ERR_FORM_EXTERNAL_FUNCTIONAL_ERROR, "An internal functional error occurred.get fms rpc failed." }
+        { ERR_FORM_EXTERNAL_FUNCTIONAL_ERROR, "An internal functional error occurred. get fms rpc failed." }
     },
     {
         ERR_APPEXECFWK_FORM_SEND_FMS_MSG, { ERR_FORM_EXTERNAL_FUNCTIONAL_ERROR, "send request to fms failed." }
@@ -249,7 +249,7 @@ static const std::unordered_map<int32_t, FormErrInfo> FORM_ERROR_CODES = {
     },
     {
         ERR_APPEXECFWK_PARCEL_ERROR,
-        { ERR_FORM_EXTERNAL_FUNCTIONAL_ERROR, "An internal functional error occurred.data serialization exception." }
+        { ERR_FORM_EXTERNAL_FUNCTIONAL_ERROR, "An internal functional error occurred. data serialization exception." }
     },
     {
         ERR_APPEXECFWK_TEMPLATE_FORM_IPC_CONNECTION_FAILED, { ERR_FORM_EXTERNAL_IPC_ERROR, "" }
@@ -405,14 +405,14 @@ static const std::unordered_map<int32_t, FormErrInfo> FORM_ERROR_CODES = {
         ERR_APPEXECFWK_FORM_OPEN_MANAGER_BUNDLE_MISMATCH,
         {
             ERR_FORM_EXTERNAL_FUNCTIONAL_ERROR,
-            "An internal functional error occurred.the bundleName in want does not match the caller."
+            "An internal functional error occurred. the bundleName in want does not match the caller."
         }
     },
     {
         ERR_APPEXECFWK_FORM_OPEN_MANAGER_NOT_FOREGROUND,
         {
             ERR_FORM_EXTERNAL_FUNCTIONAL_ERROR,
-            "An internal functional error occurred.the caller application is not in the foreground."
+            "An internal functional error occurred. the caller application is not in the foreground."
         }
     }
 };

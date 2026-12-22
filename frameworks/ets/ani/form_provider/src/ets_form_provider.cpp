@@ -409,8 +409,17 @@ void OpenFormManager([[maybe_unused]] ani_env *env, ani_object wantObj)
     auto ret = FormMgr::GetInstance().OpenFormManagePage(want);
     HILOG_INFO("OpenFormManager return code:%{public}d", static_cast<int>(ret));
     if (ret != ERR_OK) {
-        HILOG_ERROR("OpenFormManager failed,error code:%{public}d", static_cast<int>(ret));
-        PrepareExceptionAndThrow(env, ret);
+        if (ret == ERR_APPEXECFWK_FORM_INVALID_BUNDLENAME) {
+            ret = ERR_APPEXECFWK_FORM_OPEN_MANAGER_BUNDLE_MISMATCH;
+        } else if (ret == ERR_APPEXECFWK_FORM_NOT_TRUST) {
+            ret = ERR_APPEXECFWK_FORM_OPEN_MANAGER_NOT_FOREGROUND;
+        }
+        int32_t externalErrorCode = 0;
+        std::string errorMessage;
+        FormMgr::GetInstance().GetExternalError(ret, externalErrorCode, errorMessage);
+        HILOG_ERROR("fail to OpenFormManagePage, errorCode:%{public}d, errorMessage:%{public}s",
+            externalErrorCode, errorMessage.c_str());
+        EtsFormErrorUtil::Throw(env, externalErrorCode, errorMessage);
         return;
     }
 
