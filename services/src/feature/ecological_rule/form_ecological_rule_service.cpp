@@ -83,18 +83,15 @@ sptr<IFormEcologicalRule> FormEcologicalRuleClient::ConnectService()
     return it;
 }
 
-bool FormEcologicalRuleClient::CheckConnectService()
+sptr<IFormEcologicalRule> FormEcologicalRuleClient::GetOrConnectService()
 {
     std::lock_guard<std::mutex> lock(instanceLock_);
     if (ecologicalRuleMgrServiceProxy_ == nullptr) {
         HILOG_DEBUG("redo ConnectService");
         ecologicalRuleMgrServiceProxy_ = ConnectService();
     }
-    if (ecologicalRuleMgrServiceProxy_ == nullptr) {
-        HILOG_ERROR("Connect SA Failed");
-        return false;
-    }
-    return true;
+
+    return ecologicalRuleMgrServiceProxy_;
 }
 
 void FormEcologicalRuleClient::OnRemoteSaDied(const wptr<IRemoteObject> &object)
@@ -112,14 +109,7 @@ int32_t FormEcologicalRuleClient::IsSupportPublishForm(const std::vector<OHOS::A
         HILOG_DEBUG("empty callerInfoPackageName,bSupport=true");
         return 0;
     }
-    sptr<IFormEcologicalRule> proxy;
-    {
-        std::lock_guard<std::mutex> lock(instanceLock_);
-        if (ecologicalRuleMgrServiceProxy_ == nullptr) {
-            ecologicalRuleMgrServiceProxy_ = ConnectService();
-        }
-        proxy = ecologicalRuleMgrServiceProxy_;
-    }
+    sptr<IFormEcologicalRule> proxy = GetOrConnectService();
     if (proxy == nullptr) {
         HILOG_ERROR("Connect SA Failed");
         return -1;

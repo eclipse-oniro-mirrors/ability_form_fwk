@@ -43,10 +43,16 @@ public:
 
     void UnregisterObserver()
     {
-        std::lock_guard<std::shared_mutex> guard(eventMapMutex_);
-        if (eventHandler_ != nullptr) {
-            eventHandler_->UnregisterEventTimeoutObserver(shared_from_this());
+        std::shared_ptr<FormEventHandler> handler;
+        {
+            std::lock_guard<std::shared_mutex> guard(eventMapMutex_);
+            handler = eventHandler_;
             eventHandler_ = nullptr;
+        }
+        // Unregister outside eventMapMutex_: the timeout task takes observerMutex_ before
+        // eventMapMutex_, so nesting them here would invert the lock order and deadlock.
+        if (handler != nullptr) {
+            handler->UnregisterEventTimeoutObserver(shared_from_this());
         }
     }
 

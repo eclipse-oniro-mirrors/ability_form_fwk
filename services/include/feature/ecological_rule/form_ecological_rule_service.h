@@ -34,7 +34,7 @@ public:
 
 private:
     static sptr<IFormEcologicalRule> ConnectService();
-    static bool CheckConnectService();
+    static sptr<IFormEcologicalRule> GetOrConnectService();
 
     static std::mutex instanceLock_;
     static sptr<IFormEcologicalRule> ecologicalRuleMgrServiceProxy_;
