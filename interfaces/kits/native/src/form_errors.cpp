@@ -40,8 +40,8 @@ static const std::unordered_map<int32_t, FormErrInfo> FORM_ERROR_CODES = {
         ERR_APPEXECFWK_FORM_PERMISSION_DENY,
         {
             ERR_FORM_EXTERNAL_PERMISSION_DENIED,
-            "check permission denied, need to request ohos.permission.REQUIRE_FORM or "
-            "ohos.permission.INTERACT_ACROSS_LOCAL_ACCOUNTS."
+            "Permission verification failed: operate form, missing Permission: "
+            "ohos.permission.REQUIRE_FORM or ohos.permission.INTERACT_ACROSS_LOCAL_ACCOUNTS."
         }
     },
     {
@@ -71,7 +71,7 @@ static const std::unordered_map<int32_t, FormErrInfo> FORM_ERROR_CODES = {
     },
     {
         ERR_APPEXECFWK_FORM_FORM_ARRAY_ERR,
-        { ERR_FORM_EXTERNAL_PARAM_INVALID, "Parameter error. formIds must be a array." }
+        { ERR_FORM_EXTERNAL_PARAM_INVALID, "Parameter error. formIds must be an array." }
     },
     {
         ERR_APPEXECFWK_FORM_RELEASE_FLG_ERR,
@@ -237,7 +237,8 @@ static const std::unordered_map<int32_t, FormErrInfo> FORM_ERROR_CODES = {
         ERR_APPEXECFWK_FORM_PERMISSION_DENY_BUNDLE,
         {
             ERR_FORM_EXTERNAL_PERMISSION_DENIED,
-            "check permission denied, need to request ohos.permission.GET_BUNDLE_INFO_PRIVILEGED."
+            "Permission verification failed: get bundle info, missing Permission: "
+            "ohos.permission.GET_BUNDLE_INFO_PRIVILEGED."
         }
     },
     {
@@ -310,7 +311,8 @@ static const std::unordered_map<int32_t, FormErrInfo> FORM_ERROR_CODES = {
         ERR_APPEXECFWK_FORM_PERMISSION_DENY_CUSTOM_CONFIG,
         {
             ERR_FORM_EXTERNAL_PERMISSION_DENIED,
-            "check permission denied, need to request ohos.permission.FORM_CUSTOM_CONFIG."
+            "Permission verification failed: customize form config, missing Permission: "
+            "ohos.permission.FORM_CUSTOM_CONFIG."
         }
     },
     {
@@ -320,7 +322,8 @@ static const std::unordered_map<int32_t, FormErrInfo> FORM_ERROR_CODES = {
         ERR_APPEXECFWK_FORM_PERMISSION_DENY_UPDATE_FORM_CROSS_BUNDLE,
         {
             ERR_FORM_EXTERNAL_PERMISSION_DENIED,
-            "check permission denied, need to request ohos.permission.UPDATE_FORM_CROSS_BUNDLE."
+            "Permission verification failed: update form cross bundle, missing Permission: "
+            "ohos.permission.UPDATE_FORM_CROSS_BUNDLE."
         }
     },
     {
@@ -330,7 +333,8 @@ static const std::unordered_map<int32_t, FormErrInfo> FORM_ERROR_CODES = {
         ERR_APPEXECFWK_FORM_PERMISSION_DENY_AGENT_REQUIRE_FORM,
         {
             ERR_FORM_EXTERNAL_PERMISSION_DENIED,
-            "check permission denied, need to request ohos.permission.AGENT_REQUIRE_FORM."
+            "Permission verification failed: request form as agent, missing Permission: "
+            "ohos.permission.AGENT_REQUIRE_FORM."
         }
     },
     {
@@ -397,10 +401,11 @@ static const std::unordered_map<int32_t, FormErrInfo> FORM_ERROR_CODES = {
 
 static const std::unordered_map<int32_t, std::string> EXTERNAL_ERR_RELATED_MSG = {
     { ERR_OK,                                         "success" },
-    { ERR_FORM_EXTERNAL_PERMISSION_DENIED,            "Permissions denied." },
+    { ERR_FORM_EXTERNAL_PERMISSION_DENIED,            "Permission verification failed. "
+        "The application does not have the permission required to call the API." },
     { ERR_FORM_EXTERNAL_PARAM_INVALID,                "Parameter error. Possible causes: 1. Mandatory parameters are "
         "left unspecified; 2. Incorrect parameter types; 3. Parameter verification failed." },
-    { ERR_FORM_EXTERNAL_SYSTEMCAP_ERROR,              "Capability not supported because due to "
+    { ERR_FORM_EXTERNAL_SYSTEMCAP_ERROR,              "Capability not supported because of "
         "limited device capabilities." },
     { ERR_FORM_EXTERNAL_EMULATOR_NOT_SUPPORTED,       "The capability is not supported on the "
         "emulator at this time." },
