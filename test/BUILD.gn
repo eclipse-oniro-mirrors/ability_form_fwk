@@ -56,6 +56,7 @@ group("unittest") {
     "unittest/fms_form_host_delegate_stub_test:unittest",
     "unittest/fms_form_host_record_test:unittest",
     "unittest/fms_form_info_mgr_test:unittest",
+    "unittest/form_info_helper_test:unittest",
     "unittest/fms_form_info_rdb_storage_mgr_test:unittest",
     "unittest/fms_form_info_storage_test:unittest",
     "unittest/fms_form_instance_test:unittest",
