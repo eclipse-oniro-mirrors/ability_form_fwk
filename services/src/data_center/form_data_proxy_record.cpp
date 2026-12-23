@@ -37,6 +37,12 @@ namespace OHOS {
 namespace AppExecFwk {
 namespace {
 constexpr const char *KEY_DELIMITER = "?"; // the delimiter between key and uid
+// the uri part before the first '?', used for framework-side matching of system apps
+std::string GetBaseUri(const std::string &uri)
+{
+    auto index = uri.find(KEY_DELIMITER);
+    return index == std::string::npos ? uri : uri.substr(0, index);
+}
 } // namespace
 
 class PermissionCustomizeListener : public Security::AccessToken::PermStateChangeCallbackCustomize {
@@ -107,12 +113,27 @@ void FormDataProxyRecord::SetWant(const AAFwk::Want &want)
     wantCache_ = want;
 }
 
+// append "user" and "srcToken" after '?' (or '&' when the uri already has a query), system apps only
+std::string FormDataProxyRecord::AppendQueryParams(const std::string &uri, const std::string &userId,
+    const std::string &token) const
+{
+    std::string delimiter = (isSystemApp_ && uri.find(KEY_DELIMITER) != std::string::npos) ? "&" : "?";
+    return uri + delimiter + "user=" + userId + "&srcToken=" + token;
+}
+
+// framework-side matching uses the base uri for system apps and full-string equality otherwise
+std::string FormDataProxyRecord::GetMatchUri(const std::string &uri) const
+{
+    return isSystemApp_ ? GetBaseUri(uri) : uri;
+}
+
 void FormDataProxyRecord::GetSubscribeFormDataProxies(const FormDataProxy formDataProxy,
     std::vector<FormDataProxy> &subscribeFormDataProxies, std::vector<FormDataProxy> &unSubscribeFormDataProxies)
 {
     std::string userId = std::to_string(FormUtil::GetCallerUserId(uid_));
     std::string token = std::to_string(tokenId_);
-    std::string subscribeKey = formDataProxy.key + "?" + "user=" + userId + "&srcToken=" + token +
+    // must build the key the same way as ConvertSubscribeMapToRequests, which registered the uri
+    std::string subscribeKey = AppendQueryParams(formDataProxy.key, userId, token) +
         "&dstBundleName=" + bundleName_;
     HILOG_INFO("get sub data,subscribeKey:%{public}s,formId_:%{public}" PRId64, subscribeKey.c_str(), formId_);
     std::lock_guard<std::mutex> rdbLock(rdbSubscribeResultMapMutex_);
@@ -155,7 +176,7 @@ void FormDataProxyRecord::RegisterPermissionListener(const std::vector<FormDataP
     }
     for (const auto &formDataProxy : formDataProxies) {
         for (const auto &data : proxyData) {
-            if (formDataProxy.key != data.uri) {
+            if (GetMatchUri(formDataProxy.key) != GetMatchUri(data.uri)) {
                 continue;
             }
             auto search = formDataPermissionProxyMap_.find(data.requiredReadPermission);
@@ -212,6 +233,10 @@ FormDataProxyRecord::FormDataProxyRecord(int64_t formId, const std::string &bund
     uint32_t tokenId, int32_t uid) : formId_(formId), bundleName_(bundleName), uiSyntax_(uiSyntax),
     tokenId_(tokenId), uid_(uid)
 {
+    FormRecord formRecord;
+    if (FormDataMgr::GetInstance().GetFormRecord(formId, formRecord)) {
+        isSystemApp_ = formRecord.isSystemApp;
+    }
     HILOG_INFO("create formId:%{public}" PRId64 ", bundleName:%{public}s", formId, bundleName.c_str());
     std::string uri = "datashareproxy://" + bundleName;
     DataShare::CreateOptions options;
@@ -412,7 +437,7 @@ void FormDataProxyRecord::ParseFormDataProxies(const std::vector<FormDataProxy> 
     HILOG_INFO("size:%{public}zu", proxyData.size());
     std::unordered_set<std::string> expectedKeys;
     for (auto &data : proxyData) {
-        expectedKeys.emplace(data.uri);
+        expectedKeys.emplace(GetMatchUri(data.uri));
     }
 
     HILOG_INFO("subscribe rdb data");
@@ -427,9 +452,11 @@ void FormDataProxyRecord::ParseFormDataProxiesIntoSubscribeMapWithExpectedKeys(
 {
     subscribeMap.clear();
     for (const auto &formDataProxy : formDataProxies) {
-        if (keyCheckingNeeded && expectedKeys.find(formDataProxy.key) == expectedKeys.end()) {
+        const std::string matchUri = GetMatchUri(formDataProxy.key);
+        if (keyCheckingNeeded && expectedKeys.find(matchUri) == expectedKeys.end()) {
             continue;
         }
+        // the full key stays the map identity: params are only carried down to datashare
         auto subscribe = formDataProxy.subscribeId.empty() ? std::to_string(formId_) : formDataProxy.subscribeId;
         auto it = subscribeMap.find(formDataProxy.key);
         if (it == subscribeMap.end()) {
@@ -461,7 +488,7 @@ void FormDataProxyRecord::ConvertSubscribeMapToRequests(
                     "formId:%{public}" PRId64, __FUNCTION__, subscribe.c_str(), formId_);
             }
 
-            std::string resourceKey = key + "?" + "user=" + userId + "&srcToken=" + token;
+            std::string resourceKey = AppendQueryParams(key, userId, token);
             HILOG_DEBUG("Convert data,resourceKey:%{public}s,subscriberId:%{public}" PRId64,
                 resourceKey.c_str(), subscriberId);
             resourceKey += "&dstBundleName=" + bundleName_;

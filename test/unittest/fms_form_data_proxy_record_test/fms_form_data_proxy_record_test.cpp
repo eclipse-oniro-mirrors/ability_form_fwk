@@ -888,6 +888,37 @@ HWTEST_F(FmsFormDataProxyRecordTest, FmsFormDataProxyRecordTest_ConvertSubscribe
 }
 
 /**
+ * @tc.number: FmsFormDataProxyRecordTest_ConvertSubscribeMapToRequests_004
+ * @tc.name: ConvertSubscribeMapToRequests_UriWithQueryParams
+ * @tc.desc: Verify params are appended with '&' for system apps and '?' for non-system apps
+ *           when the uri already carries its own query.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FmsFormDataProxyRecordTest, FmsFormDataProxyRecordTest_ConvertSubscribeMapToRequests_004, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "FmsFormDataProxyRecordTest_ConvertSubscribeMapToRequests_004 start";
+    FormRecord formRecord;
+    FormDataProxyRecord formDataProxyRecord(1, formRecord.bundleName, formRecord.uiSyntax, 1, 1);
+
+    FormDataProxyRecord::SubscribeMap subscribeMap;
+    std::unordered_set<std::string> subscribeIds;
+    subscribeIds.insert("12345");
+    subscribeMap["testUri?param=value"] = subscribeIds;
+    std::vector<FormDataProxyRecord::FormDataProxyRequest> formDataProxyRequests;
+
+    formDataProxyRecord.isSystemApp_ = true;
+    formDataProxyRecord.ConvertSubscribeMapToRequests(subscribeMap, formDataProxyRequests);
+    ASSERT_EQ(formDataProxyRequests.size(), 1);
+    EXPECT_EQ(formDataProxyRequests[0].uris[0].rfind("testUri?param=value&user=", 0), 0);
+
+    formDataProxyRecord.isSystemApp_ = false;
+    formDataProxyRecord.ConvertSubscribeMapToRequests(subscribeMap, formDataProxyRequests);
+    ASSERT_EQ(formDataProxyRequests.size(), 1);
+    EXPECT_EQ(formDataProxyRequests[0].uris[0].rfind("testUri?param=value?user=", 0), 0);
+    GTEST_LOG_(INFO) << "FmsFormDataProxyRecordTest_ConvertSubscribeMapToRequests_004 end";
+}
+
+/**
  * @tc.number: FmsFormDataProxyRecordTest_ParseFormDataProxiesIntoSubscribeMap_001
  * @tc.name: ParseFormDataProxiesIntoSubscribeMap_KeyCheckingFound
  * @tc.desc: Verify that ParseFormDataProxiesIntoSubscribeMapWithExpectedKeys filters by expectedKeys.
