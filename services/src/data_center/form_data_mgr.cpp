@@ -1219,9 +1219,8 @@ void FormDataMgr::HandleHostDied(const sptr<IRemoteObject> &remoteHost)
                 remoteHostCallerUid = itHostRecord->GetCallerUid();
                 itHostRecord = clientRecords_.erase(itHostRecord);
                 break;
-            } else {
-                itHostRecord++;
             }
+            itHostRecord++;
         }
     }
 
@@ -1240,6 +1239,20 @@ void FormDataMgr::HandleHostDied(const sptr<IRemoteObject> &remoteHost)
                 break;
             } else {
                 itFormStateRecord++;
+            }
+        }
+    }
+
+    // Host died before the provider answered; reclaim in-flight acquire records owned by this host.
+    {
+        std::lock_guard<std::mutex> lock(formAcquireDataRecordMutex_);
+        for (auto it = formAcquireDataRecord_.begin(); it != formAcquireDataRecord_.end();) {
+            if (remoteHost == it->second.GetFormHostClient()) {
+                it->second.CleanResource();
+                formAcquireDataProvider_.erase(it->first);
+                it = formAcquireDataRecord_.erase(it);
+            } else {
+                it++;
             }
         }
     }

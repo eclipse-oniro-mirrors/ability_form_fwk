@@ -7663,4 +7663,118 @@ HWTEST_F(FmsFormDataMgrTest, FmsFormDataMgrTest_ClearRefreshFlag_004, TestSize.L
     GTEST_LOG_(INFO) << "FmsFormDataMgrTest_ClearRefreshFlag_004 end";
 }
 
+/**
+ * @tc.number: FmsFormDataMgrTest_HandleHostDied_002
+ * @tc.name: HandleHostDied
+ * @tc.desc: Verify that in-flight acquire records owned by the died host are reclaimed
+ *           from both formAcquireDataRecord_ and formAcquireDataProvider_, while
+ *           records owned by a surviving host are kept.
+ */
+HWTEST_F(FmsFormDataMgrTest, FmsFormDataMgrTest_HandleHostDied_002, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "FmsFormDataMgrTest_HandleHostDied_002 start";
+    // record owned by the host which will die
+    int64_t deadRequestCode = 300;
+    const std::string deadProvider = "com.test.dead";
+    FormItemInfo deadInfo;
+    InitFormItemInfo(FORM_ID_ONE, deadInfo);
+    ASSERT_TRUE(formDataMgr_.CreateFormAcquireDataRecord(deadRequestCode, deadInfo, token_, 100, deadProvider));
+    // record owned by a surviving host
+    sptr<OHOS::AppExecFwk::MockFormHostClient> aliveHost = new (std::nothrow) OHOS::AppExecFwk::MockFormHostClient();
+    ASSERT_NE(aliveHost, nullptr);
+    int64_t aliveRequestCode = 301;
+    const std::string aliveProvider = "com.test.alive";
+    FormItemInfo aliveInfo;
+    InitFormItemInfo(FORM_ID_ONE + 1, aliveInfo);
+    ASSERT_TRUE(formDataMgr_.CreateFormAcquireDataRecord(aliveRequestCode, aliveInfo, aliveHost, 200, aliveProvider));
+    ASSERT_EQ(formDataMgr_.formAcquireDataRecord_.size(), 2u);
+    ASSERT_EQ(formDataMgr_.formAcquireDataProvider_.size(), 2u);
+
+    formDataMgr_.HandleHostDied(token_);
+
+    // the died host's in-flight record is reclaimed in both maps
+    EXPECT_EQ(formDataMgr_.formAcquireDataRecord_.size(), 1u);
+    EXPECT_TRUE(formDataMgr_.formAcquireDataRecord_.find(deadRequestCode) ==
+        formDataMgr_.formAcquireDataRecord_.end());
+    EXPECT_EQ(formDataMgr_.formAcquireDataProvider_.size(), 1u);
+    EXPECT_TRUE(formDataMgr_.formAcquireDataProvider_.find(deadRequestCode) ==
+        formDataMgr_.formAcquireDataProvider_.end());
+    // the surviving host's record and provider binding are untouched
+    EXPECT_TRUE(formDataMgr_.CheckAcquireDataProvider(aliveRequestCode, aliveProvider));
+    GTEST_LOG_(INFO) << "FmsFormDataMgrTest_HandleHostDied_002 end";
+}
+
+/**
+ * @tc.number: FmsFormDataMgrTest_HandleHostDied_003
+ * @tc.name: HandleHostDied
+ * @tc.desc: Verify that a host death does not remove acquire records owned by other
+ *           hosts, and that all multiple in-flight records of the died host are reclaimed.
+ */
+HWTEST_F(FmsFormDataMgrTest, FmsFormDataMgrTest_HandleHostDied_003, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "FmsFormDataMgrTest_HandleHostDied_003 start";
+    sptr<OHOS::AppExecFwk::MockFormHostClient> ownerHost = new (std::nothrow) OHOS::AppExecFwk::MockFormHostClient();
+    ASSERT_NE(ownerHost, nullptr);
+    int64_t requestCodeA = 302;
+    int64_t requestCodeB = 303;
+    FormItemInfo info;
+    InitFormItemInfo(FORM_ID_ONE, info);
+    ASSERT_TRUE(formDataMgr_.CreateFormAcquireDataRecord(requestCodeA, info, ownerHost, 200, "com.test.a"));
+    ASSERT_TRUE(formDataMgr_.CreateFormAcquireDataRecord(requestCodeB, info, ownerHost, 200, "com.test.b"));
+    ASSERT_EQ(formDataMgr_.formAcquireDataRecord_.size(), 2u);
+    ASSERT_EQ(formDataMgr_.formAcquireDataProvider_.size(), 2u);
+
+    // an unrelated host dies: no collateral removal
+    formDataMgr_.HandleHostDied(token_);
+    EXPECT_EQ(formDataMgr_.formAcquireDataRecord_.size(), 2u);
+    EXPECT_EQ(formDataMgr_.formAcquireDataProvider_.size(), 2u);
+    EXPECT_TRUE(formDataMgr_.CheckAcquireDataProvider(requestCodeA, "com.test.a"));
+    EXPECT_TRUE(formDataMgr_.CheckAcquireDataProvider(requestCodeB, "com.test.b"));
+
+    // the owning host dies: all its in-flight records are reclaimed from both maps
+    formDataMgr_.HandleHostDied(ownerHost);
+    EXPECT_TRUE(formDataMgr_.formAcquireDataRecord_.empty());
+    EXPECT_TRUE(formDataMgr_.formAcquireDataProvider_.empty());
+    GTEST_LOG_(INFO) << "FmsFormDataMgrTest_HandleHostDied_003 end";
+}
+
+/**
+ * @tc.number: FmsFormDataMgrTest_CreateFormAcquireDataRecord_006
+ * @tc.name: CreateFormAcquireDataRecord
+ * @tc.desc: Verify that a same-uid repeat with the same requestCode only refreshes the
+ *           record (no growth in both maps), while a cross-uid repeat is rejected and
+ *           keeps the original provider binding.
+ */
+HWTEST_F(FmsFormDataMgrTest, FmsFormDataMgrTest_CreateFormAcquireDataRecord_006, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "FmsFormDataMgrTest_CreateFormAcquireDataRecord_006 start";
+    int64_t requestCode = 304;
+    FormItemInfo info;
+    InitFormItemInfo(FORM_ID_ONE, info);
+    const int ownerUid = 100;
+    const int otherUid = 200;
+
+    // first request creates the record
+    ASSERT_TRUE(formDataMgr_.CreateFormAcquireDataRecord(requestCode, info, token_, ownerUid, "com.test.first"));
+    ASSERT_EQ(formDataMgr_.formAcquireDataRecord_.size(), 1u);
+    ASSERT_EQ(formDataMgr_.formAcquireDataProvider_.size(), 1u);
+
+    // same uid repeats with the same requestCode: refresh only, no growth
+    EXPECT_TRUE(formDataMgr_.CreateFormAcquireDataRecord(requestCode, info, token_, ownerUid, "com.test.second"));
+    EXPECT_EQ(formDataMgr_.formAcquireDataRecord_.size(), 1u);
+    EXPECT_EQ(formDataMgr_.formAcquireDataProvider_.size(), 1u);
+    EXPECT_TRUE(formDataMgr_.CheckAcquireDataProvider(requestCode, "com.test.second"));
+
+    // cross uid repeats with the same requestCode: rejected, binding unchanged
+    sptr<OHOS::AppExecFwk::MockFormHostClient> otherHost = new (std::nothrow) OHOS::AppExecFwk::MockFormHostClient();
+    ASSERT_NE(otherHost, nullptr);
+    EXPECT_FALSE(formDataMgr_.CreateFormAcquireDataRecord(requestCode, info, otherHost, otherUid,
+        "com.test.attacker"));
+    EXPECT_EQ(formDataMgr_.formAcquireDataRecord_.size(), 1u);
+    EXPECT_EQ(formDataMgr_.formAcquireDataProvider_.size(), 1u);
+    EXPECT_FALSE(formDataMgr_.CheckAcquireDataProvider(requestCode, "com.test.attacker"));
+    EXPECT_TRUE(formDataMgr_.CheckAcquireDataProvider(requestCode, "com.test.second"));
+    GTEST_LOG_(INFO) << "FmsFormDataMgrTest_CreateFormAcquireDataRecord_006 end";
+}
+
 }  // namespace

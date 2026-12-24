@@ -441,6 +441,8 @@ void FormProviderTaskMgr::AcquireFormData(const int64_t formId, const Want &want
     sptr<IFormProvider> formProviderProxy = iface_cast<IFormProvider>(remoteObject);
     if (formProviderProxy == nullptr) {
         RemoveConnection(connectId);
+        // Provider proxy is invalid, no response will arrive; reclaim the in-flight acquire record.
+        FormDataMgr::GetInstance().RemoveFormAcquireDataRecord(requestCode);
         HILOG_ERROR("null formProviderProxy");
         return;
     }
@@ -448,6 +450,8 @@ void FormProviderTaskMgr::AcquireFormData(const int64_t formId, const Want &want
     int error = formProviderProxy->AcquireFormData(formId, FormSupplyCallback::GetInstance(), requestCode);
     if (error != ERR_OK) {
         RemoveConnection(connectId);
+        // Provider rejected the request, no response will arrive; reclaim the in-flight acquire record.
+        FormDataMgr::GetInstance().RemoveFormAcquireDataRecord(requestCode);
         HILOG_ERROR("fail acquire formStateToFormProvider");
     }
     RemoveConnection(connectId);
