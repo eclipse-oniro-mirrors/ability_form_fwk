@@ -95,7 +95,8 @@ ani_object EtsFormEditExtensionContext::CreateEtsFormEditExtensionContext(
     ani_long nativePtr = reinterpret_cast<ani_long>(etsContext.release());
     if ((status = env->Object_New(cls, method, &contextObj, nativePtr)) != ANI_OK) {
         HILOG_ERROR("[%{public}s]status:%{public}d", __FUNCTION__, status);
-        delete reinterpret_cast<EtsFormEditExtensionContext *>(nativePtr);
+        // Do not delete nativePtr here: the constructor may already have run and registered
+        // it with the finalizer, which would free it again.
         return nullptr;
     }
 

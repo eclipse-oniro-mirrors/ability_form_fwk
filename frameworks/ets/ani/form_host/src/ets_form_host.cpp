@@ -48,7 +48,6 @@ using namespace OHOS::AppExecFwk;
 using namespace OHOS::AppExecFwk::Constants;
 using namespace OHOS::AbilityRuntime::FormAniUtil;
 namespace {
-constexpr ani_size REFERENCES_MAX_NUMBER = 16;
 constexpr ani_size REFERENCES_PER_CUSTOM_CONFIG = 8;
 constexpr ani_size REFERENCES_PER_FORM_ID = 2;
 // Extra scope slots for RequestOverflowInner: the request object, formId string and

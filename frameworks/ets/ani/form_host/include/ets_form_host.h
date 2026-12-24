@@ -31,6 +31,8 @@
 namespace OHOS {
 namespace AbilityRuntime {
 
+constexpr ani_size REFERENCES_MAX_NUMBER = 16;
+
 class FormRouterProxyCallbackClient : public std::enable_shared_from_this<FormRouterProxyCallbackClient> {
 public:
     FormRouterProxyCallbackClient(ani_vm* vm, ani_ref callback): m_vm(vm), m_callback(callback)
@@ -69,10 +71,7 @@ public:
                 return;
             }
 
-            // Same value as REFERENCES_MAX_NUMBER in ets_form_host.cpp, which is not
-            // visible in this header.
-            constexpr ani_size nrRefs = 16;
-            if (env->CreateLocalScope(nrRefs) != ANI_OK) {
+            if (env->CreateLocalScope(REFERENCES_MAX_NUMBER) != ANI_OK) {
                 HILOG_ERROR("CreateLocalScope failed");
                 return;
             }
