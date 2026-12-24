@@ -29,9 +29,10 @@
 
 using namespace testing;
 using namespace testing::ext;
+using namespace OHOS;
+using namespace OHOS::AppExecFwk;
+using namespace OHOS::AAFwk;
 
-namespace OHOS {
-namespace AppExecFwk {
 namespace {
 const int64_t FORM_ID = 1L;
 const int64_t REQUEST_CODE_NULL_PROXY = 400;
@@ -191,5 +192,3 @@ HWTEST_F(FormProviderTaskMgrTest, FormProviderTaskMgrTest_AcquireFormData_RpcSuc
     GTEST_LOG_(INFO) << "FormProviderTaskMgrTest_AcquireFormData_RpcSuccess_003 end";
 }
 } // namespace
-} // namespace AppExecFwk
-} // namespace OHOS
