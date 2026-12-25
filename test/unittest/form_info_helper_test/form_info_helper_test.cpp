@@ -36,9 +36,9 @@ protected:
         return formInfo;
     }
 
-    static Metadata MakeTintMetadata(const std::string &value)
+    static FormCustomizeData MakeTintMetadata(const std::string &value)
     {
-        Metadata metadata;
+        FormCustomizeData metadata;
         metadata.name = "ohos.extension.form.enableTint";
         metadata.value = value;
         return metadata;
@@ -50,7 +50,7 @@ HWTEST_F(FormInfoHelperTest, ResolveEnableTint_001, TestSize.Level1)
 {
     FormInfo formInfo = CreateFormInfo("tint_001");
     formInfo.enableTint = BoolEnum::BOOL_UNSPECIFIED;
-    std::vector<Metadata> metadata = {MakeTintMetadata("false")};
+    std::vector<FormCustomizeData> metadata = {MakeTintMetadata("false")};
     FormInfoHelper::ResolveEnableTint(formInfo, true, metadata);
     EXPECT_EQ(formInfo.enableTint, BoolEnum::BOOL_FALSE);
 }
@@ -59,7 +59,7 @@ HWTEST_F(FormInfoHelperTest, ResolveEnableTint_002, TestSize.Level1)
 {
     FormInfo formInfo = CreateFormInfo("tint_002");
     formInfo.enableTint = BoolEnum::BOOL_UNSPECIFIED;
-    std::vector<Metadata> metadata = {MakeTintMetadata("true")};
+    std::vector<FormCustomizeData> metadata = {MakeTintMetadata("true")};
     FormInfoHelper::ResolveEnableTint(formInfo, true, metadata);
     EXPECT_EQ(formInfo.enableTint, BoolEnum::BOOL_TRUE);
 }
@@ -68,7 +68,7 @@ HWTEST_F(FormInfoHelperTest, ResolveEnableTint_003, TestSize.Level1)
 {
     FormInfo formInfo = CreateFormInfo("tint_003");
     formInfo.enableTint = BoolEnum::BOOL_UNSPECIFIED;
-    std::vector<Metadata> metadata;
+    std::vector<FormCustomizeData> metadata;
     FormInfoHelper::ResolveEnableTint(formInfo, true, metadata);
     EXPECT_EQ(formInfo.enableTint, BoolEnum::BOOL_TRUE);
 }
@@ -77,7 +77,7 @@ HWTEST_F(FormInfoHelperTest, ResolveEnableTint_004, TestSize.Level1)
 {
     FormInfo formInfo = CreateFormInfo("tint_004");
     formInfo.enableTint = BoolEnum::BOOL_UNSPECIFIED;
-    std::vector<Metadata> metadata = {MakeTintMetadata("yes")};
+    std::vector<FormCustomizeData> metadata = {MakeTintMetadata("yes")};
     FormInfoHelper::ResolveEnableTint(formInfo, true, metadata);
     EXPECT_EQ(formInfo.enableTint, BoolEnum::BOOL_TRUE);
 }
@@ -86,7 +86,7 @@ HWTEST_F(FormInfoHelperTest, ResolveEnableTint_005, TestSize.Level1)
 {
     FormInfo formInfo = CreateFormInfo("tint_005");
     formInfo.enableTint = BoolEnum::BOOL_TRUE;
-    std::vector<Metadata> metadata = {MakeTintMetadata("false")};
+    std::vector<FormCustomizeData> metadata = {MakeTintMetadata("false")};
     FormInfoHelper::ResolveEnableTint(formInfo, true, metadata);
     EXPECT_EQ(formInfo.enableTint, BoolEnum::BOOL_TRUE);
 
@@ -100,7 +100,7 @@ HWTEST_F(FormInfoHelperTest, ResolveEnableTint_006, TestSize.Level1)
 {
     FormInfo formInfo = CreateFormInfo("tint_006");
     formInfo.enableTint = BoolEnum::BOOL_UNSPECIFIED;
-    std::vector<Metadata> metadata = {MakeTintMetadata("true")};
+    std::vector<FormCustomizeData> metadata = {MakeTintMetadata("true")};
     FormInfoHelper::ResolveEnableTint(formInfo, false, metadata);
     EXPECT_EQ(formInfo.enableTint, BoolEnum::BOOL_FALSE);
 }

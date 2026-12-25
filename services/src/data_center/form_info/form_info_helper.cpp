@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2025 Huawei Device Co., Ltd.
+ * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License")_;
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -52,7 +52,7 @@ constexpr uint32_t GET_BUNDLE_INFO_WITH_ALL_EXTENSIONS =
     static_cast<uint32_t>(GetBundleInfoFlag::GET_BUNDLE_INFO_EXCLUDE_EXT) |
     static_cast<uint32_t>(GetBundleInfoFlag::GET_BUNDLE_INFO_WITH_DISABLE);
 
-BoolEnum GetEnableTintFromMetadata(const std::vector<Metadata> &metadata)
+BoolEnum GetEnableTintFromMetadata(const std::vector<FormCustomizeData> &metadata)
 {
     for (const auto &data : metadata) {
         if (data.name != ENABLE_TINT_METADATA_NAME) {
@@ -144,7 +144,7 @@ ErrCode FormInfoHelper::LoadFormConfigInfoByBundleNames(const std::vector<std::s
 }
 
 void FormInfoHelper::ResolveEnableTint(FormInfo &formInfo, bool isSystemApp,
-    const std::vector<Metadata> &metadata)
+    const std::vector<FormCustomizeData> &metadata)
 {
     if (isSystemApp) {
         if (formInfo.enableTint == BoolEnum::BOOL_UNSPECIFIED) {
@@ -364,7 +364,7 @@ void FormInfoHelper::LoadFormInfos(std::vector<FormInfo> &formInfos, const Bundl
         formInfo.bundleType = bundleInfo.applicationInfo.bundleType;
         formInfo.privacyLevel = privacyLevel;
         formInfo.isTemplateForm = extraFormInfo.isTemplateForm;
-        ResolveEnableTint(formInfo, bundleInfo.applicationInfo.isSystemApp, extensionInfo.metadata);
+        ResolveEnableTint(formInfo, bundleInfo.applicationInfo.isSystemApp, extensionFormInfo.metadata);
         PrintLoadStageFormConfigInfo(formInfo, extraFormInfo.isDistributedForm);
         formInfos.emplace_back(std::move(formInfo));
     }
