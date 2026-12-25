@@ -18,6 +18,7 @@
 
 #include <gmock/gmock.h>
 #include <cstdint>
+#include "want.h"
 
 namespace OHOS {
 namespace AppExecFwk {
@@ -29,6 +30,9 @@ public:
 };
 
 MockFormRenderMgrInnerTask& MockInnerTask();
+
+// Copy of the want last seen by the mocked FormRenderMgrInner::RenderForm.
+OHOS::AAFwk::Want GetLastRenderFormWant();
 } // namespace AppExecFwk
 } // namespace OHOS
 #endif // INNER_MOCK_FORM_RENDER_MGR_INNER_H

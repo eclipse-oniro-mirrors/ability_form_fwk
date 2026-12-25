@@ -187,20 +187,18 @@ bool FormTimerMgr::RemoveFormTimer(int64_t formId)
 {
     HILOG_INFO("remove timer,formId:%{public}" PRId64, formId);
 
-    if (!DeleteIntervalTimer(formId)) {
-        if (!DeleteUpdateAtTimer(formId)) {
-            HILOG_ERROR("fail DeleteUpdateAtTimer");
-            return false;
-        }
-    }
+    bool intervalDeleted = DeleteIntervalTimer(formId);
+    bool updateAtDeleted = DeleteUpdateAtTimer(formId);
+    bool ret = intervalDeleted || updateAtDeleted;
 
-    if (!DeleteDynamicItem(formId)) {
+    bool dynamicDeleted = DeleteDynamicItem(formId);
+    refreshLimiter_.DeleteItem(formId);
+    if (!dynamicDeleted) {
         HILOG_ERROR("fail DeleteDynamicItem");
         return false;
     }
-    refreshLimiter_.DeleteItem(formId);
 
-    return true;
+    return ret;
 }
 /**
  * @brief Update form timer.
@@ -937,11 +935,12 @@ bool FormTimerMgr::DeleteUpdateAtTimer(int64_t formId)
 {
     {
         std::lock_guard<std::mutex> lock(updateAtMutex_);
-        std::list<UpdateAtItem>::iterator itItem;
-        for (itItem = updateAtTimerTasks_.begin(); itItem != updateAtTimerTasks_.end(); itItem++) {
+        // erase() returns the next iterator; do not ++ after erase
+        for (auto itItem = updateAtTimerTasks_.begin(); itItem != updateAtTimerTasks_.end();) {
             if (itItem->refreshTask.formId == formId) {
-                updateAtTimerTasks_.erase(itItem);
-                break;
+                itItem = updateAtTimerTasks_.erase(itItem);
+            } else {
+                ++itItem;
             }
         }
     }
@@ -1141,10 +1140,6 @@ void FormTimerMgr::ClearLimiterTimerResource()
 
 bool FormTimerMgr::CreateLimiterTimer()
 {
-    std::lock_guard<std::mutex> lock(currentLimiterWantAgentMutex_);
-    if (limiterTimerId_.load() != 0L) {
-        return true;
-    }
     auto timerOption = std::make_shared<FormTimerOption>();
     timerOption->SetType(timerOption->TIMER_TYPE_EXACT);
     timerOption->SetRepeat(false);
@@ -1155,14 +1150,12 @@ bool FormTimerMgr::CreateLimiterTimer()
         return false;
     }
     timerOption->SetWantAgent(wantAgent);
-    uint64_t timerId = MiscServices::TimeServiceClient::GetInstance()->CreateTimer(timerOption);
-    if (timerId == 0L) {
-        HILOG_ERROR("create limiter timer failed");
-        return false;
+    if (limiterTimerId_.load() == 0L) {
+        limiterTimerId_.store(MiscServices::TimeServiceClient::GetInstance()->CreateTimer(timerOption));
+        HILOG_INFO("new timerId:%{public}" PRId64 ".", limiterTimerId_.load());
+        std::lock_guard<std::mutex> lock(currentLimiterWantAgentMutex_);
+        currentLimiterWantAgent_ = wantAgent;
     }
-    limiterTimerId_.store(timerId);
-    HILOG_INFO("new timerId:%{public}" PRId64 ".", timerId);
-    currentLimiterWantAgent_ = wantAgent;
     return true;
 }
 

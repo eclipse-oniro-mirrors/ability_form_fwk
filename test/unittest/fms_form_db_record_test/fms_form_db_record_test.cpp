@@ -16,6 +16,7 @@
 #include <gtest/gtest.h>
 #include <string>
 #include <thread>
+#include <unordered_map>
 #define private public
 #include "data_center/database/form_db_cache.h"
 #undef private
@@ -407,15 +408,20 @@ HWTEST_F(FmsFormDbRecordTest, FmsFormDbRecordTest_015, TestSize.Level0)
 
 /**
  * @tc.number: FmsFormDbRecordTest_016
- * @tc.name: GetMultiAppFormVersionCode
+ * @tc.name: DeleteExpiredFormData
 */
 HWTEST_F(FmsFormDbRecordTest, FmsFormDbRecordTest_016, TestSize.Level0)
 {
     GTEST_LOG_(INFO) << "FmsFormDbRecordTest_016 start";
-    std::string bundleName = "TestBundleName";
-    FormDbCache::GetInstance().UpdateMultiAppFormVersionCode(bundleName, 100);
-    uint32_t code = FormDbCache::GetInstance().GetMultiAppFormVersionCode(bundleName);
-    EXPECT_EQ(code, 100);
+    std::string expiredKey = "versionCode_multiAppForm_TestBundleName";
+    EXPECT_EQ(ERR_OK, FormRdbDataMgr::GetInstance().InsertData(
+        Constants::FORM_RDB_TABLE_NAME, expiredKey, "100"));
+    FormInfoRdbStorageMgr::GetInstance().DeleteExpiredFormData();
+    std::unordered_map<std::string, std::string> values;
+    // QueryData returns error when no rows match (not-found convention)
+    EXPECT_EQ(ERR_APPEXECFWK_FORM_COMMON_CODE, FormRdbDataMgr::GetInstance().QueryData(
+        Constants::FORM_RDB_TABLE_NAME, expiredKey, values));
+    EXPECT_TRUE(values.empty());
     GTEST_LOG_(INFO) << "FmsFormDbRecordTest_016 end";
 }
 

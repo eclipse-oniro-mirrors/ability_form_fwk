@@ -68,6 +68,9 @@ private:
     // map from key to vector of subscriberId
     using SubscribeMap = std::unordered_map<std::string, std::unordered_set<std::string>>;
 
+    std::string AppendQueryParams(const std::string &uri, const std::string &userId,
+        const std::string &token) const;
+    std::string GetMatchUri(const std::string &uri) const;
     void ParseFormDataProxies(const std::vector<FormDataProxy> &formDataProxies, SubscribeMap &rdbSubscribeMap,
         SubscribeMap &publishSubscribeMap);
     void ParseFormDataProxiesIntoSubscribeMapWithExpectedKeys(
@@ -115,6 +118,7 @@ private:
     FormType uiSyntax_;
     int32_t tokenId_;
     int32_t uid_;
+    bool isSystemApp_ = false; // fetched once at construction from the form record
     AAFwk::Want wantCache_;
     std::mutex subscribeMapMutex_;
     SubscribeMap rdbSubscribeMap_;

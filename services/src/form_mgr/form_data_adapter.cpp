@@ -921,6 +921,8 @@ void FormDataAdapter::DeleteInvalidFormCacheIfNeed()
         }
         // Level 2: sweep img_cache rows not referenced by any FORM_IMAGES
         FormCacheMgr::GetInstance().DeleteInvalidImgCache();
+        // Level 3: sweep expired form data
+        FormInfoRdbStorageMgr::GetInstance().DeleteExpiredFormData();
     };
     FormMgrQueue::GetInstance().ScheduleTask(0, deleteInvalidFormCache);
 }

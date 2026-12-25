@@ -34,11 +34,12 @@ namespace {
 constexpr size_t ARGC_ONE = 1;
 constexpr size_t ARGC_TWO = 2;
 constexpr int32_t INDEX_ZERO = 0;
-constexpr const char *ERR_MSG_PARAMS_ERROR = "Params error";
+constexpr const char *ERR_MSG_PARAMS_ERROR = "Parameter error. The parameter count is incorrect.";
 constexpr const char *ERR_MSG_INVALID_COLOR_VALUE = "Invalid color value";
 constexpr const char *ERR_MSG_INTERNAL_ERROR = "Internal error";
+constexpr const char *ERR_MSG_IPC_ERROR = "An IPC connection error happened.";
 constexpr const char *ERR_MSG_CONTEXT_RELEASED = "context has released";
-constexpr const char *ERR_MSG_PARSE_WANT_FAILED = "Parse param want failed, want must be Want";
+constexpr const char *ERR_MSG_PARSE_WANT_FAILED = "Parameter error. Parse param want failed, want must be Want";
 constexpr int32_t INDEX_ONE = 1;
 constexpr bool HISTOGRAM_BOOLEAN_SAMPLE = true;
 constexpr size_t COLOR_LEN_RGB = 7;
@@ -243,7 +244,7 @@ napi_value JsFormEditExtensionContext::OnSetWindowBackgroundColor(napi_env env, 
             if (!context) {
                 HILOG_ERROR("null context");
                 task.Reject(env, CreateJsError(env,
-                    static_cast<int32_t>(FormEditErrorCode::ERROR_CODE_IPC_ERROR), ERR_MSG_INTERNAL_ERROR));
+                    static_cast<int32_t>(FormEditErrorCode::ERROR_CODE_IPC_ERROR), ERR_MSG_IPC_ERROR));
                 return;
             }
 
@@ -251,7 +252,7 @@ napi_value JsFormEditExtensionContext::OnSetWindowBackgroundColor(napi_env env, 
             if (!isSuccess) {
                 HILOG_ERROR("SetWindowBackgroundColor failed");
                 task.Reject(env, CreateJsError(env,
-                    static_cast<int32_t>(FormEditErrorCode::ERROR_CODE_IPC_ERROR), ERR_MSG_INTERNAL_ERROR));
+                    static_cast<int32_t>(FormEditErrorCode::ERROR_CODE_IPC_ERROR), ERR_MSG_IPC_ERROR));
                 return;
             }
 

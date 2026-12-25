@@ -536,6 +536,50 @@ HWTEST_F(FmsFormTimerMgrTest, Fms_FormTimerMgr_0121, TestSize.Level1)
 }
 
 /**
+ * @tc.number: Fms_FormTimerMgr_0201
+ * @tc.name: RemoveFormTimer.
+ * @tc.desc: Test RemoveFormTimer removes both interval and all updateAt entries when coexisting.
+ */
+HWTEST_F(FmsFormTimerMgrTest, Fms_FormTimerMgr_0201, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "Fms_FormTimerMgr_0201 start";
+    auto& timerMgr = FormTimerMgr::GetInstance();
+    int64_t formId = 20210999;
+
+    FormTimer timerTask;
+    timerTask.formId = formId;
+    timerTask.isUpdateAt = false;
+    timerTask.period = Constants::MAX_PERIOD;
+    timerTask.userId = 0;
+    EXPECT_TRUE(timerMgr.AddFormTimer(timerTask));
+    EXPECT_TRUE(timerMgr.AddFormTimer(formId, 1, 10, 0));
+    EXPECT_TRUE(timerMgr.AddFormTimer(formId, 2, 20, 0));
+    EXPECT_TRUE(timerMgr.AddFormTimer(formId, 3, 30, 0));
+
+    EXPECT_NE(timerMgr.intervalTimerTasks_.find(formId), timerMgr.intervalTimerTasks_.end());
+    size_t updateAtEntries = 0;
+    for (const auto &item : timerMgr.updateAtTimerTasks_) {
+        if (item.refreshTask.formId == formId) {
+            ++updateAtEntries;
+        }
+    }
+    EXPECT_EQ(updateAtEntries, 3);
+
+    EXPECT_TRUE(timerMgr.RemoveFormTimer(formId));
+
+    EXPECT_EQ(timerMgr.intervalTimerTasks_.find(formId), timerMgr.intervalTimerTasks_.end());
+    size_t updateAtEntriesAfter = 0;
+    for (const auto &item : timerMgr.updateAtTimerTasks_) {
+        if (item.refreshTask.formId == formId) {
+            ++updateAtEntriesAfter;
+        }
+    }
+    EXPECT_EQ(updateAtEntriesAfter, 0);
+    EXPECT_EQ(timerMgr.refreshLimiter_.limiterMap_.find(formId), timerMgr.refreshLimiter_.limiterMap_.end());
+    GTEST_LOG_(INFO) << "Fms_FormTimerMgr_0201 end";
+}
+
+/**
  * @tc.number: Fms_FormTimerMgr_0122
  * @tc.name: AddFormTimer.
  * @tc.desc: Test AddFormTimer with hour = MAX_HOUR (boundary value).

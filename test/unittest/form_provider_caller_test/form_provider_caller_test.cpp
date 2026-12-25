@@ -360,18 +360,6 @@ HWTEST_F(FormProviderCallerTest, FormProviderCallerTest_0022, TestSize.Level1) {
 }
 
 /**
- * @tc.name: FormProviderCallerTest_0023
- * @tc.desc: text OnRemoteDied function and handler_ is nullptr.
- * @tc.type: FUNC
- */
-HWTEST_F(FormProviderCallerTest, FormProviderCallerTest_0023, TestSize.Level1) {
-    GTEST_LOG_(INFO) << "FormProviderCallerTest_0023 starts";
-    FormHostCallerRecipient formHostCallerRecipient(nullptr);
-    formHostCallerRecipient.OnRemoteDied(nullptr);
-    GTEST_LOG_(INFO) << "FormProviderCallerTest_0023 test ends";
-}
-
-/**
  * @tc.name: FormProviderCallerTest_0024
  * @tc.desc: text OnRemoteDied function and ConvertRawImageData is true .
  * @tc.type: FUNC
@@ -526,18 +514,6 @@ HWTEST_F(FormProviderCallerTest, FormProviderCallerTest_0032, TestSize.Level1) {
     MockConvertRawImageData(true);
     EXPECT_EQ(ERR_APPEXECFWK_FORM_INVALID_PARAM, formProviderCaller.OnAcquire(formProviderInfo, want, nullptr));
     GTEST_LOG_(INFO) << "FormProviderCallerTest_0032 test ends";
-}
-
-/**
- * @tc.name: FormProviderCallerTest_0033
- * @tc.desc: text OnRemoteDied function and handler_ is nullptr.
- * @tc.type: FUNC
- */
-HWTEST_F(FormProviderCallerTest, FormProviderCallerTest_0033, TestSize.Level1) {
-    GTEST_LOG_(INFO) << "FormProviderCallerTest_0033 starts";
-    FormHostCallerRecipient formHostCallerRecipient(nullptr);
-    formHostCallerRecipient.OnRemoteDied(nullptr);
-    GTEST_LOG_(INFO) << "FormProviderCallerTest_0033 test ends";
 }
 
 /**

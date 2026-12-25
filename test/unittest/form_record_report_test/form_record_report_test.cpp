@@ -74,6 +74,22 @@ HWTEST_F(FormRecordReportTest, FormRecordReport_003, TestSize.Level1)
 }
 
 /**
+ * @tc.name: FormRecordReport_DeleteReportInfo_001
+ * @tc.desc: test DeleteReportInfo removes report entry by formId.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FormRecordReportTest, FormRecordReport_DeleteReportInfo_001, TestSize.Level1)
+{
+    formRecordReport.SetFormRecordRecordInfo(TEST_FORM_ID, want);
+    auto it = formRecordReport.GetFormRecords().find(TEST_FORM_ID);
+    ASSERT_NE(it, formRecordReport.GetFormRecords().end());
+
+    formRecordReport.DeleteReportInfo(TEST_FORM_ID);
+
+    EXPECT_EQ(formRecordReport.GetFormRecords().find(TEST_FORM_ID), formRecordReport.GetFormRecords().end());
+}
+
+/**
  * @tc.name: FormRecordReport_004
  * @tc.desc: test IncreaseUpdateTimes function.
  * @tc.type: FUNC

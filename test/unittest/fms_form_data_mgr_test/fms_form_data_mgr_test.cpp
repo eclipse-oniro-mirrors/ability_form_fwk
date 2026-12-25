@@ -28,6 +28,8 @@
 #include "data_center/database/form_db_info.h"
 #include "data_center/form_record/form_record.h"
 #include "common/util/form_util.h"
+#include "common/util/form_report.h"
+#include "data_center/form_record/form_record_report.h"
 #include "fms_log_wrapper.h"
 #include "ipc_skeleton.h"
 #include "mock_form_host_client.h"
@@ -3103,6 +3105,39 @@ HWTEST_F(FmsFormDataMgrTest, FmsFormDataMgrTest_DeleteFormRecord_002, TestSize.L
     bool result = formDataMgr_.DeleteFormRecord(FORM_ID_ONE);
     EXPECT_EQ(result, true);
     GTEST_LOG_(INFO) << "FmsFormDataMgrTest_DeleteFormRecord_002 end";
+}
+
+/**
+ * @tc.number: FmsFormDataMgrTest_DeleteFormRecord_010
+ * @tc.name: DeleteFormRecord
+ * @tc.desc: Verify DeleteFormRecord releases form runtime caches.
+ */
+HWTEST_F(FmsFormDataMgrTest, FmsFormDataMgrTest_DeleteFormRecord_010, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "FmsFormDataMgrTest_DeleteFormRecord_010 start";
+    int64_t formId = FORM_ID_ONE;
+    int callingUid = 0;
+    FormItemInfo form_item_info;
+    InitFormItemInfo(formId, form_item_info);
+    formDataMgr_.AllotFormRecord(form_item_info, callingUid);
+    ASSERT_NE(formDataMgr_.formRecords_.find(formId), formDataMgr_.formRecords_.end());
+
+    Want want;
+    FormReport::GetInstance().SetFormRecordInfo(formId, want);
+    FormReport::GetInstance().InsertFormId(formId);
+    FormRecordReport::GetInstance().SetFormRecordRecordInfo(formId, want);
+    formDataMgr_.formVisibleMap_[formId] = false;
+    ASSERT_TRUE(FormReport::GetInstance().HasFormId(formId));
+    ASSERT_EQ(formDataMgr_.formVisibleMap_[formId], false);
+
+    EXPECT_EQ(true, formDataMgr_.DeleteFormRecord(formId));
+
+    EXPECT_EQ(formDataMgr_.formRecords_.find(formId), formDataMgr_.formRecords_.end());
+    EXPECT_EQ(false, FormReport::GetInstance().HasFormId(formId));
+    EXPECT_EQ(FormRecordReport::GetInstance().GetFormRecords().find(formId),
+        FormRecordReport::GetInstance().GetFormRecords().end());
+    EXPECT_EQ(formDataMgr_.formVisibleMap_.find(formId), formDataMgr_.formVisibleMap_.end());
+    GTEST_LOG_(INFO) << "FmsFormDataMgrTest_DeleteFormRecord_010 end";
 }
 
 /**

@@ -167,6 +167,12 @@ void FormRecordReport::ClearReportInfo()
     formRecordReportMap_.clear();
 }
 
+void FormRecordReport::DeleteReportInfo(int64_t formId)
+{
+    std::lock_guard<std::mutex> guard(formRecordReportMutex_);
+    formRecordReportMap_.erase(formId);
+}
+
 void FormRecordReport::AddNewDayReportInfo()
 {
     std::lock_guard<std::mutex> guard(formRecordReportMutex_);

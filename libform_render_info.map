@@ -1,0 +1,76 @@
+# Copyright (c) 2026 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Exported symbols of libform_render_info.z.so.
+# Consumers: form_fwk internal (libform_manager.z.so, services/FRS render libs)
+# and cross-repo -- ability_runtime (FormExtension/FormJsInfo binding data),
+# arkui_ace_engine form rendering, bundlemanager related consumers.
+# Kept hidden: libc++ template instantiations (std::__h vector/shared_ptr),
+# nlohmann json internals, OHOS::sptr<T> / OHOS::Parcel::Read(Write)Object<T>
+# member-template bodies other than the ReadParcelable overloads listed below
+# (header-inline templates re-instantiated by every consumer), and
+# OHOS::AppExecFwk::Constants::CONDITION_REFRESHTYPE_SET with its guard variable
+# (C++17 inline data member of form_constants.h, COMDAT in every including TU).
+# If any of the hidden classes gains cross-DSO consumers, re-check this map.
+
+{
+  global:
+    # Per exported class, three patterns are required:
+    #   _ZN  -- non-const member functions
+    #   _ZNK -- const member functions (mangles with K before N)
+    #   _ZT*N -- vtable/typeinfo/typeinfo-name/VTT (_ZTV/_ZTI/_ZTS/_ZTT),
+    #            construction vtables (_ZTC) and thunks (_ZTh/_ZTv)
+    # Missing _ZNK/_ZTC/_ZTT breaks consumers that (de)serialize these
+    # Parcelable subclasses cross-DSO.
+
+    # OHOS::AppExecFwk::FormAshmem (Parcelable, shared-memory passthrough)
+    _ZN4OHOS10AppExecFwk10FormAshmem*;
+    _ZNK4OHOS10AppExecFwk10FormAshmem*;
+    _ZT*N4OHOS10AppExecFwk10FormAshmem*;
+
+    # OHOS::AppExecFwk::FormColorInfo (Parcelable)
+    _ZN4OHOS10AppExecFwk13FormColorInfo*;
+    _ZNK4OHOS10AppExecFwk13FormColorInfo*;
+    _ZT*N4OHOS10AppExecFwk13FormColorInfo*;
+
+    # OHOS::AppExecFwk::FormJsInfo (Parcelable, FormJsInfo data model)
+    _ZN4OHOS10AppExecFwk10FormJsInfo*;
+    _ZNK4OHOS10AppExecFwk10FormJsInfo*;
+    _ZT*N4OHOS10AppExecFwk10FormJsInfo*;
+
+    # OHOS::AppExecFwk::FormProviderData (Parcelable, provider-form binding
+    # data; nested FormDataProxy is covered by this prefix)
+    _ZN4OHOS10AppExecFwk16FormProviderData*;
+    _ZNK4OHOS10AppExecFwk16FormProviderData*;
+    _ZT*N4OHOS10AppExecFwk16FormProviderData*;
+
+    # OHOS::AppExecFwk::FormProviderInfo (Parcelable)
+    _ZN4OHOS10AppExecFwk16FormProviderInfo*;
+    _ZNK4OHOS10AppExecFwk16FormProviderInfo*;
+    _ZT*N4OHOS10AppExecFwk16FormProviderInfo*;
+
+    # OHOS::AppExecFwk::FormSurfaceInfo (Parcelable)
+    _ZN4OHOS10AppExecFwk15FormSurfaceInfo*;
+    _ZNK4OHOS10AppExecFwk15FormSurfaceInfo*;
+    _ZT*N4OHOS10AppExecFwk15FormSurfaceInfo*;
+
+    # Template instantiations emitted in this library:
+    # OHOS::Parcel::ReadParcelable<FormAshmem/FormProviderData> (header
+    # template, kept visible for ODR/CFI safety because the class layouts are
+    # owned here), and the fd/ashmem parcel object helpers bound to them.
+    _ZN4OHOS6Parcel14ReadParcelableI*;
+    _ZNK4OHOS6Parcel14ReadParcelableI*;
+
+  local:
+    *;
+};

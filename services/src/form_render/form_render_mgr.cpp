@@ -21,10 +21,8 @@
 #include "ams_mgr/form_ams_helper.h"
 #include "bms_mgr/form_bms_helper.h"
 #include "data_center/form_cache_mgr.h"
-#include "data_center/database/form_db_cache.h"
 #include "form_constants.h"
 #include "data_center/form_data_mgr.h"
-#include "data_center/form_info/form_info_mgr.h"
 #include "form_event_report.h"
 #include "form_host_interface.h"
 #include "form_mgr_errors.h"
@@ -103,7 +101,7 @@ ErrCode FormRenderMgr::RenderForm(
         renderState = isVerified_ || isScreenUnlocked_;
         want.SetParam(Constants::FORM_RENDER_STATE, renderState);
     }
-    if (!renderState && CheckMultiAppFormVersionCode(formRecord)) {
+    if (!renderState && AllowPreLoad(formRecord, want)) {
         want.SetParam(Constants::FORM_RENDER_WITHOUT_UNLOCK_STATE, true);
     }
 
@@ -793,27 +791,14 @@ void FormRenderMgr::UpdateFormSize(const int64_t &formId, float width, float hei
     }
 }
 
-bool FormRenderMgr::CheckMultiAppFormVersionCode(const FormRecord &formRecord)
+bool FormRenderMgr::AllowPreLoad(const FormRecord &formRecord, const Want &want)
 {
-    FormInfo formInfo;
-    if (FormInfoMgr::GetInstance().GetFormsInfoByRecord(formRecord, formInfo) != ERR_OK) {
+    if (!formRecord.isSystemApp || !want.GetBoolParam(Constants::FORM_PRELOAD_KEY, false)) {
         return false;
     }
-    bool isMultiAppForm = FormInfoMgr::GetInstance().IsMultiAppForm(formInfo) && formRecord.isSystemApp;
-    if (!isMultiAppForm) {
-        return false;
-    }
-    uint32_t versionCode = formInfo.versionCode;
-    uint32_t cacheCode = FormDbCache::GetInstance().GetMultiAppFormVersionCode(formRecord.bundleName);
-    if (versionCode >= cacheCode) {
-        if (versionCode > cacheCode) {
-            FormDbCache::GetInstance().UpdateMultiAppFormVersionCode(formRecord.bundleName, versionCode);
-        }
-        HILOG_INFO("check version code ok,bundleName:%{public}s,formId:%{public}" PRId64,
-            formRecord.bundleName.c_str(), formRecord.formId);
-        return true;
-    }
-    return false;
+    HILOG_INFO("allow preload before unlock, bundleName:%{public}s, formId:%{public}" PRId64,
+        formRecord.bundleName.c_str(), formRecord.formId);
+    return true;
 }
 
 bool FormRenderMgr::GetFRSDiedInLowMemoryByUid(int32_t userId)

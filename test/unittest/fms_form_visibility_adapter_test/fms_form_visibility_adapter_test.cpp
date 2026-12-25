@@ -335,7 +335,7 @@ HWTEST_F(FmsFormVisibilityAdapterTest, SetFormsRecyclable_004, TestSize.Level1)
         .WillOnce(Return(TEST_FORM_ID));
     EXPECT_CALL(*MockFormDataMgr::obj, GetFormRecord(TEST_FORM_ID, _))
         .WillOnce(DoAll(SetArgReferee<1>(record), Return(true)));
-    EXPECT_CALL(*MockFormDataMgr::obj, UpdateFormRecord(TEST_FORM_ID, _))
+    EXPECT_CALL(*MockFormDataMgr::obj, UpdateFormRecordFunc(TEST_FORM_ID, _))
         .WillOnce(Return(true));
 
     auto result = FormVisibilityAdapter::GetInstance().SetFormsRecyclable(formIds);
@@ -902,8 +902,8 @@ HWTEST_F(FmsFormVisibilityAdapterTest, FilterDataByVisibleType_001, TestSize.Lev
 
     EXPECT_CALL(*MockFormDataMgr::obj, GetFormRecord(TEST_FORM_ID, _))
         .WillOnce(DoAll(SetArgReferee<1>(record), Return(true)));
-    // UpdateFormRecord called for restoreFormRecords entry
-    EXPECT_CALL(*MockFormDataMgr::obj, UpdateFormRecord(TEST_FORM_ID, _))
+    // UpdateFormRecordFunc called for restoreFormRecords entry
+    EXPECT_CALL(*MockFormDataMgr::obj, UpdateFormRecordFunc(TEST_FORM_ID, _))
         .WillOnce(Return(true));
 
     FormVisibilityAdapter::GetInstance().FilterDataByVisibleType(

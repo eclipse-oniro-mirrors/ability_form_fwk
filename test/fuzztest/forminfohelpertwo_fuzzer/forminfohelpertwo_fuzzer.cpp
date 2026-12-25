@@ -40,6 +40,7 @@ namespace OHOS {
 
 constexpr int32_t MAX_STR_LEN = 256;
 constexpr int32_t MAX_VECTOR_SIZE = 10;
+constexpr int32_t MAX_METADATA_SIZE = 4;
 constexpr int32_t NUM_SCENARIOS = 5;
 
 // --- Helpers ---
@@ -69,6 +70,24 @@ static FormInfo GenerateFormInfo(FuzzedDataProvider *fdp)
     formInfo.descriptionId = fdp->ConsumeIntegral<int32_t>();
     formInfo.displayName = GenerateSafeString(fdp);
     return formInfo;
+}
+
+static std::vector<Metadata> GenerateTintMetadata(FuzzedDataProvider *fdp)
+{
+    std::vector<Metadata> metadata;
+    int32_t count = fdp->ConsumeIntegralInRange<int32_t>(0, MAX_METADATA_SIZE);
+    for (int32_t i = 0; i < count; i++) {
+        Metadata item;
+        if (fdp->ConsumeBool()) {
+            item.name = "ohos.extension.form.enableTint";
+            item.value = fdp->PickValueInArray<std::string>({"true", "false", "yes"});
+        } else {
+            item.name = GenerateSafeString(fdp);
+            item.value = GenerateSafeString(fdp);
+        }
+        metadata.push_back(item);
+    }
+    return metadata;
 }
 
 static ExtensionAbilityInfo GenerateExtensionInfo(FuzzedDataProvider *fdp)
@@ -108,23 +127,20 @@ static void ScenarioA(FuzzedDataProvider *fdp)
 static void ScenarioB(FuzzedDataProvider *fdp)
 {
     // --- ResolveEnableTint branches ---
-    // Branch 1: isSystemApp=true + enableTint=BOOL_UNSPECIFIED -> BOOL_TRUE
     {
         FormInfo formInfo = GenerateFormInfo(fdp);
         formInfo.enableTint = BoolEnum::BOOL_UNSPECIFIED;
-        FormInfoHelper::ResolveEnableTint(formInfo, true);
+        FormInfoHelper::ResolveEnableTint(formInfo, true, GenerateTintMetadata(fdp));
     }
-    // Branch 2: isSystemApp=true + enableTint=BOOL_TRUE (already set) -> no change
     {
         FormInfo formInfo = GenerateFormInfo(fdp);
         formInfo.enableTint = BoolEnum::BOOL_TRUE;
-        FormInfoHelper::ResolveEnableTint(formInfo, true);
+        FormInfoHelper::ResolveEnableTint(formInfo, true, GenerateTintMetadata(fdp));
     }
-    // Branch 3: isSystemApp=false -> BOOL_FALSE
     {
         FormInfo formInfo = GenerateFormInfo(fdp);
         formInfo.enableTint = BoolEnum::BOOL_UNSPECIFIED;
-        FormInfoHelper::ResolveEnableTint(formInfo, false);
+        FormInfoHelper::ResolveEnableTint(formInfo, false, GenerateTintMetadata(fdp));
     }
 
     // --- IsAccountMetadataEnabled branches ---
@@ -253,11 +269,11 @@ static void ScenarioE(FuzzedDataProvider *fdp)
         bool isSystemApp = fdp->ConsumeBool();
         // Cycle through all BoolEnum values for branch coverage
         formInfo.enableTint = BoolEnum::BOOL_UNSPECIFIED;
-        FormInfoHelper::ResolveEnableTint(formInfo, isSystemApp);
+        FormInfoHelper::ResolveEnableTint(formInfo, isSystemApp, GenerateTintMetadata(fdp));
         formInfo.enableTint = BoolEnum::BOOL_TRUE;
-        FormInfoHelper::ResolveEnableTint(formInfo, isSystemApp);
+        FormInfoHelper::ResolveEnableTint(formInfo, isSystemApp, GenerateTintMetadata(fdp));
         formInfo.enableTint = BoolEnum::BOOL_FALSE;
-        FormInfoHelper::ResolveEnableTint(formInfo, isSystemApp);
+        FormInfoHelper::ResolveEnableTint(formInfo, isSystemApp, GenerateTintMetadata(fdp));
     }
 
     // IsAccountMetadataEnabled with fuzz-derived customizeDatas

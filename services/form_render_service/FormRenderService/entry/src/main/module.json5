@@ -1,0 +1,34 @@
+{
+  "module": {
+    "name": "entry",
+    "type": "entry",
+    "description": "$string:entry_desc",
+    "deviceTypes": [
+      "default",
+      "tablet",
+      "2in1",
+      "wearable",
+      "tv"
+    ],
+    "deliveryWithInstall": true,
+    "installationFree": false,
+    "uiSyntax": "ets",
+    "abilities": [],
+    "requestPermissions": [
+      {
+        "name": "ohos.permission.ACCESS_BUNDLE_DIR"
+      }
+    ],
+    "extensionAbilities": [
+      {
+        "name": "ServiceExtension",
+        "description": "service",
+        "type": "service",
+        "visible": false,
+        "uri": "ServiceExtension://com.ohos.formrenderservice.ServiceExtension",
+        "srcEntry": "./ets/ServiceExtension/ServiceExtension.ts"
+      }
+    ],
+    "metadata": []
+  }
+}
