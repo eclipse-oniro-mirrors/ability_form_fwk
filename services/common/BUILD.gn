@@ -33,6 +33,10 @@ config("form_common_config") {
 
 ################################### libform_common ########################################
 ohos_shared_library("libform_common") {
+  # cfi_cross_dso: keep cross-DSO typeinfo/typeinfo-name and consumer-derived
+  # VTT/thunks visible in the map; re-check consumers after editing it.
+  version_script = "libform_common.map"
+
   branch_protector_ret = "pac_ret"
 
   sanitize = {

@@ -51,6 +51,18 @@ ffrt_task_handle_t ffrt_queue_submit_h(
     return nullptr;
 }
 
+// cesfwk event dispatch uses ffrt::queue::submit (ffrt_queue_submit), not the
+// submit_h / submit_base entries above; stub it to keep events off real libffrt.
+void ffrt_queue_submit(ffrt_queue_t queue, ffrt_function_header_t* f, const ffrt_task_attr_t* attr)
+{
+    if (f != nullptr) {
+        if (f->destroy != nullptr) {
+            f->destroy(f);
+        }
+        free(f);
+    }
+}
+
 int WatchParameter(const char *, void (*)(const char *, const char *, void *), void *)
 {
     return 0;

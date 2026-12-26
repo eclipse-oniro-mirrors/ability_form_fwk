@@ -1,0 +1,102 @@
+# Copyright (c) 2026 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Exported symbols of libform_common_info.z.so.
+# Consumers: form_fwk internal (libform_manager.z.so, services libs, FRS) and
+# cross-repo -- ability_runtime (form extension), dmsfwk, vendor push_manager_service,
+# app_lock_service, huawei_id (AvatarCard), hianalytics_service.
+# Kept hidden: libc++ template instantiations (std::__h unordered_set/hash_table),
+# OHOS::Parcel::ReadParcelable<T> other than the WantParams overload emitted here
+# (header-inline templates, each consumer re-instantiates its own copy), and
+# OHOS::AppExecFwk::Constants::CONDITION_REFRESHTYPE_SET together with its guard
+# variable (C++17 inline data member of form_constants.h, defined as a COMDAT in
+# every including TU, so no exported definition is required).
+# If any of the hidden classes gains cross-DSO consumers, re-check this map.
+
+{
+  global:
+    # Per exported class, three patterns are required:
+    #   _ZN  -- non-const member functions
+    #   _ZNK -- const member functions (mangles with K before N)
+    #   _ZT*N -- vtable/typeinfo/typeinfo-name/VTT (_ZTV/_ZTI/_ZTS/_ZTT),
+    #            construction vtables (_ZTC) and thunks (_ZTh/_ZTv)
+    # Missing _ZNK/_ZTC/_ZTT breaks consumers that (de)serialize these
+    # Parcelable subclasses cross-DSO.
+
+    # OHOS::AppExecFwk::Rect (Parcelable, declared in form_instance.h)
+    _ZN4OHOS10AppExecFwk4Rect*;
+    _ZNK4OHOS10AppExecFwk4Rect*;
+    _ZT*N4OHOS10AppExecFwk4Rect*;
+
+    # OHOS::AppExecFwk::OverflowInfo (Parcelable, declared in form_instance.h)
+    _ZN4OHOS10AppExecFwk12OverflowInfo*;
+    _ZNK4OHOS10AppExecFwk12OverflowInfo*;
+    _ZT*N4OHOS10AppExecFwk12OverflowInfo*;
+
+    # OHOS::AppExecFwk::FormInstance (Parcelable)
+    _ZN4OHOS10AppExecFwk12FormInstance*;
+    _ZNK4OHOS10AppExecFwk12FormInstance*;
+    _ZT*N4OHOS10AppExecFwk12FormInstance*;
+
+    # OHOS::AppExecFwk::FormLockInfo (Parcelable)
+    _ZN4OHOS10AppExecFwk12FormLockInfo*;
+    _ZNK4OHOS10AppExecFwk12FormLockInfo*;
+    _ZT*N4OHOS10AppExecFwk12FormLockInfo*;
+
+    # OHOS::AppExecFwk::FormMajorInfo (Parcelable)
+    _ZN4OHOS10AppExecFwk13FormMajorInfo*;
+    _ZNK4OHOS10AppExecFwk13FormMajorInfo*;
+    _ZT*N4OHOS10AppExecFwk13FormMajorInfo*;
+
+    # OHOS::AppExecFwk::FormShareInfo (Parcelable)
+    _ZN4OHOS10AppExecFwk13FormShareInfo*;
+    _ZNK4OHOS10AppExecFwk13FormShareInfo*;
+    _ZT*N4OHOS10AppExecFwk13FormShareInfo*;
+
+    # OHOS::AppExecFwk::FormInfoFilter (Parcelable)
+    _ZN4OHOS10AppExecFwk14FormInfoFilter*;
+    _ZNK4OHOS10AppExecFwk14FormInfoFilter*;
+    _ZT*N4OHOS10AppExecFwk14FormInfoFilter*;
+
+    # OHOS::AppExecFwk::RunningFormInfo (Parcelable)
+    _ZN4OHOS10AppExecFwk15RunningFormInfo*;
+    _ZNK4OHOS10AppExecFwk15RunningFormInfo*;
+    _ZT*N4OHOS10AppExecFwk15RunningFormInfo*;
+
+    # OHOS::AppExecFwk::FormErmsCallerInfo (Parcelable, declared in
+    # form_ecological_rule_param.h)
+    _ZN4OHOS10AppExecFwk18FormErmsCallerInfo*;
+    _ZNK4OHOS10AppExecFwk18FormErmsCallerInfo*;
+    _ZT*N4OHOS10AppExecFwk18FormErmsCallerInfo*;
+
+    # OHOS::AppExecFwk::FormInstancesFilter (Parcelable)
+    _ZN4OHOS10AppExecFwk19FormInstancesFilter*;
+    _ZNK4OHOS10AppExecFwk19FormInstancesFilter*;
+    _ZT*N4OHOS10AppExecFwk19FormInstancesFilter*;
+
+    # OHOS::AppExecFwk::PublishFormCrossBundleInfo (Parcelable, declared in
+    # form_instance.h)
+    _ZN4OHOS10AppExecFwk26PublishFormCrossBundleInfo*;
+    _ZNK4OHOS10AppExecFwk26PublishFormCrossBundleInfo*;
+    _ZT*N4OHOS10AppExecFwk26PublishFormCrossBundleInfo*;
+
+    # Template instantiation emitted in this library only:
+    # OHOS::Parcel::ReadParcelable<OHOS::AAFwk::WantParams> (header template,
+    # kept visible so consumers that include the header but skip instantiating
+    # can still bind; harmless because ODR-identical).
+    _ZN4OHOS6Parcel14ReadParcelableI*;
+    _ZNK4OHOS6Parcel14ReadParcelableI*;
+
+  local:
+    *;
+};
