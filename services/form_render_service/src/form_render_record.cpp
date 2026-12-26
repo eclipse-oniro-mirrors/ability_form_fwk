@@ -184,8 +184,9 @@ FormRenderRecord::~FormRenderRecord()
 {
     RemoveWatchDogThreadMonitor();
     /*
-    `weak_from_this` cannot be used within the destructor; `Release()` must be called explicitly beforehand to
-    ensure `formRendererGroupMap_` is cleaned up on the UI thread, leaving only the cleanup of `formRequests_` here
+    `weak_from_this` cannot be used within the destructor; `Release()` must be called explicitly beforehand
+    to clean up `formRendererGroupMap_` on the UI thread. If some groups are still held here, their
+    destructor is thread-affine by itself (see ~FormRendererGroup) and safe to run on this thread.
     */
     std::lock_guard<std::mutex> lock(formRequestsMutex_);
     formRequests_.clear();
@@ -194,20 +195,94 @@ FormRenderRecord::~FormRenderRecord()
 bool FormRenderRecord::HandleHostDied(const sptr<IRemoteObject> hostRemoteObj)
 {
     HILOG_INFO("Form host is died,clean resources");
+    std::vector<int64_t> diedFormIds;
+    std::vector<std::pair<int64_t, std::string>> diedCompIds;
+    CollectDiedFormIdsFromHostsMap(hostRemoteObj, diedFormIds);
+    // hostsMapForFormId_ may be out of sync with formRequests_ (e.g. host token was not recorded
+    // when rendering); collect the requests owned by the dead host from formRequests_ too.
+    CollectDiedRequestsFromFormRequests(hostRemoteObj, diedFormIds, diedCompIds);
+    CleanResourcesOfDiedHost(diedFormIds, diedCompIds);
+
+    FormRenderServiceMgr::GetInstance().SetCriticalTrueOnFormActivity();
+    std::lock_guard<std::mutex> lock(hostsMapMutex_);
+    return hostsMapForFormId_.empty();
+}
+
+void FormRenderRecord::CollectDiedFormIdsFromHostsMap(const sptr<IRemoteObject> hostRemoteObj,
+    std::vector<int64_t> &diedFormIds)
+{
     std::lock_guard<std::mutex> lock(hostsMapMutex_);
     for (auto iter = hostsMapForFormId_.begin(); iter != hostsMapForFormId_.end();) {
         std::unordered_set<sptr<IRemoteObject>, RemoteObjHash> &hosts = iter->second;
+        // Remove the dead host token recorded for this form.
         hosts.erase(hostRemoteObj);
+        // The death notification may carry a different proxy wrapper of the same dead process;
+        // prune host tokens whose objects are already dead.
+        for (auto hostIter = hosts.begin(); hostIter != hosts.end();) {
+            if ((*hostIter != nullptr) && (*hostIter)->IsObjectDead()) {
+                hostIter = hosts.erase(hostIter);
+            } else {
+                ++hostIter;
+            }
+        }
         if (hosts.empty()) {
-            int64_t formId = iter->first;
+            diedFormIds.push_back(iter->first);
             iter = hostsMapForFormId_.erase(iter);
-            DeleteRendererGroup(formId);
         } else {
             ++iter;
         }
     }
-    FormRenderServiceMgr::GetInstance().SetCriticalTrueOnFormActivity();
-    return hostsMapForFormId_.empty();
+}
+
+void FormRenderRecord::CollectDiedRequestsFromFormRequests(const sptr<IRemoteObject> hostRemoteObj,
+    std::vector<int64_t> &diedFormIds, std::vector<std::pair<int64_t, std::string>> &diedCompIds)
+{
+    std::lock_guard<std::mutex> lock(formRequestsMutex_);
+    for (auto iter = formRequests_.begin(); iter != formRequests_.end(); ++iter) {
+        const int64_t formId = iter->first;
+        if (iter->second.empty() ||
+            std::find(diedFormIds.begin(), diedFormIds.end(), formId) != diedFormIds.end()) {
+            // Already fully cleaned via hostsMapForFormId_.
+            continue;
+        }
+        bool hasAliveRequest = false;
+        std::vector<std::string> deadCompIdsOfForm;
+        for (const auto &request : iter->second) {
+            auto hostToken = request.second.want.GetRemoteObject(Constants::PARAM_FORM_HOST_TOKEN);
+            if (hostToken == nullptr || (hostToken != hostRemoteObj && !hostToken->IsObjectDead())) {
+                // Requests of other hosts or without host token may still be alive; keep them.
+                hasAliveRequest = true;
+                continue;
+            }
+            deadCompIdsOfForm.push_back(request.first);
+        }
+        if (!hasAliveRequest) {
+            diedFormIds.push_back(formId);
+        } else {
+            for (const auto &compId : deadCompIdsOfForm) {
+                diedCompIds.emplace_back(formId, compId);
+            }
+        }
+    }
+}
+
+void FormRenderRecord::CleanResourcesOfDiedHost(const std::vector<int64_t> &diedFormIds,
+    const std::vector<std::pair<int64_t, std::string>> &diedCompIds)
+{
+    // DeleteRenderRecord posts a sync task to the JS thread; call it outside the locks
+    // to avoid nested locks and holding locks across threads.
+    for (const auto &formId : diedFormIds) {
+        HILOG_INFO("Clean resources of died host,formId:%{public}" PRId64, formId);
+        DeleteRecycledFormCompIds(formId);
+        bool isRenderGroupEmpty = false;
+        DeleteRenderRecord(formId, "", nullptr, isRenderGroupEmpty);
+    }
+    for (const auto &diedCompId : diedCompIds) {
+        HILOG_INFO("Clean resources of died host,formId:%{public}" PRId64 ",compId:%{public}s",
+            diedCompId.first, diedCompId.second.c_str());
+        bool isRenderGroupEmpty = false;
+        DeleteRenderRecord(diedCompId.first, diedCompId.second, nullptr, isRenderGroupEmpty);
+    }
 }
 
 void FormRenderRecord::DeleteRendererGroup(int64_t formId)

@@ -19,6 +19,8 @@
 #include <memory>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
+#include <vector>
 
 #include "configuration.h"
 #include "context_impl.h"
@@ -224,6 +226,15 @@ private:
     void DeleteRendererGroup(int64_t formId);
 
     void HandleDeleteRendererGroup(int64_t formId);
+
+    void CollectDiedFormIdsFromHostsMap(const sptr<IRemoteObject> hostRemoteObj,
+        std::vector<int64_t> &diedFormIds);
+
+    void CollectDiedRequestsFromFormRequests(const sptr<IRemoteObject> hostRemoteObj,
+        std::vector<int64_t> &diedFormIds, std::vector<std::pair<int64_t, std::string>> &diedCompIds);
+
+    void CleanResourcesOfDiedHost(const std::vector<int64_t> &diedFormIds,
+        const std::vector<std::pair<int64_t, std::string>> &diedCompIds);
 
     std::string GenerateContextKey(const FormJsInfo &formJsInfo);
 
