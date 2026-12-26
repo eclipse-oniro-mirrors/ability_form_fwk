@@ -16,6 +16,7 @@
 #ifndef OHOS_FORM_FWK_FORM_PROVIDER_TASK_MGR_H
 #define OHOS_FORM_FWK_FORM_PROVIDER_TASK_MGR_H
 
+#include <functional>
 #include <singleton.h>
 #include "configuration.h"
 #include "iremote_object.h"
@@ -225,6 +226,8 @@ private:
         const Want &want, const sptr<IRemoteObject> &remoteObject);
 
     void RemoveConnection(int32_t connectId);
+
+    void ScheduleProviderTask(const Want &want, std::function<void()> task);
 
     /**
     * @brief Notify form provider for updating form location.

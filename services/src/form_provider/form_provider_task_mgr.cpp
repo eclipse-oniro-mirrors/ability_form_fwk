@@ -30,6 +30,16 @@ FormProviderTaskMgr::FormProviderTaskMgr() {}
 
 FormProviderTaskMgr::~FormProviderTaskMgr() {}
 
+void FormProviderTaskMgr::ScheduleProviderTask(const Want &want, std::function<void()> task)
+{
+    if (!FormProviderQueue::GetInstance().ScheduleTask(FORM_TASK_DELAY_TIME, task)) {
+        // The task will never run, so remove the connection directly to avoid leaking it.
+        auto connectId = want.GetIntParam(Constants::FORM_CONNECT_ID, 0);
+        HILOG_ERROR("ScheduleTask failed, remove connection directly, connectId:%{public}d", connectId);
+        RemoveConnection(connectId);
+    }
+}
+
 /**
  * @brief Acquire form data from form provider(task).
  * @param formId The Id of the form.
@@ -44,7 +54,7 @@ void FormProviderTaskMgr::PostAcquireTask(const int64_t formId, const Want &want
     auto acquireProviderFormInfoFunc = [formId, want, remoteObject]() {
         FormProviderTaskMgr::GetInstance().AcquireProviderFormInfo(formId, want, remoteObject);
     };
-    FormProviderQueue::GetInstance().ScheduleTask(FORM_TASK_DELAY_TIME, acquireProviderFormInfoFunc);
+    ScheduleProviderTask(want, acquireProviderFormInfoFunc);
 }
 
 /**
@@ -62,7 +72,7 @@ void FormProviderTaskMgr::PostRefreshLocationTask(const int64_t formId, const Wa
     auto notifyFormLocationUpdateFunc = [formId, want, remoteObject]() {
         FormProviderTaskMgr::GetInstance().NotifyFormLocationUpdate(formId, want, remoteObject);
     };
-    FormProviderQueue::GetInstance().ScheduleTask(FORM_TASK_DELAY_TIME, notifyFormLocationUpdateFunc);
+    ScheduleProviderTask(want, notifyFormLocationUpdateFunc);
 }
 
 /**
@@ -81,7 +91,7 @@ void FormProviderTaskMgr::PostRefreshTask(const int64_t formId, const Want &want
     auto notifyFormUpdateFunc = [formId, want, remoteObject]() {
         FormProviderTaskMgr::GetInstance().NotifyFormUpdate(formId, want, remoteObject);
     };
-    FormProviderQueue::GetInstance().ScheduleTask(FORM_TASK_DELAY_TIME, notifyFormUpdateFunc);
+    ScheduleProviderTask(want, notifyFormUpdateFunc);
 }
 
 /**
@@ -98,7 +108,7 @@ void FormProviderTaskMgr::PostDeleteTask(const int64_t formId, const Want &want,
     auto notifyFormDeleteFunc = [formId, want, remoteObject]() {
         FormProviderTaskMgr::GetInstance().NotifyFormDelete(formId, want, remoteObject);
     };
-    FormProviderQueue::GetInstance().ScheduleTask(FORM_TASK_DELAY_TIME, notifyFormDeleteFunc);
+    ScheduleProviderTask(want, notifyFormDeleteFunc);
 }
 
 /**
@@ -115,7 +125,7 @@ void FormProviderTaskMgr::PostProviderBatchDeleteTask(std::set<int64_t> &formIds
     auto batchDeleteFunc = [formIds, want, remoteObject]() {
         FormProviderTaskMgr::GetInstance().ProviderBatchDelete(formIds, want, remoteObject);
     };
-    FormProviderQueue::GetInstance().ScheduleTask(FORM_TASK_DELAY_TIME, batchDeleteFunc);
+    ScheduleProviderTask(want, batchDeleteFunc);
 }
 
 /**
@@ -134,7 +144,7 @@ void FormProviderTaskMgr::PostCastTempTask(const int64_t formId, const Want &wan
     auto notifyCastTempFunc = [formId, want, remoteObject]() {
         FormProviderTaskMgr::GetInstance().NotifyCastTemp(formId, want, remoteObject);
     };
-    FormProviderQueue::GetInstance().ScheduleTask(FORM_TASK_DELAY_TIME, notifyCastTempFunc);
+    ScheduleProviderTask(want, notifyCastTempFunc);
 }
 
 /**
@@ -152,7 +162,7 @@ void FormProviderTaskMgr::PostAcquireStateTask(const Want &wantArg, const std::s
     auto acquireStateFunc = [wantArg, provider, want, remoteObject]() {
         FormProviderTaskMgr::GetInstance().AcquireState(wantArg, provider, want, remoteObject);
     };
-    FormProviderQueue::GetInstance().ScheduleTask(FORM_TASK_DELAY_TIME, acquireStateFunc);
+    ScheduleProviderTask(want, acquireStateFunc);
 }
 
 /**
@@ -169,7 +179,7 @@ void FormProviderTaskMgr::PostAcquireDataTask(const int64_t formId, const Want &
     auto acquireDataFunc = [formId, want, remoteObject]() {
         FormProviderTaskMgr::GetInstance().AcquireFormData(formId, want, remoteObject);
     };
-    FormProviderQueue::GetInstance().ScheduleTask(FORM_TASK_DELAY_TIME, acquireDataFunc);
+    ScheduleProviderTask(want, acquireDataFunc);
 }
 
 /**
@@ -187,7 +197,7 @@ void FormProviderTaskMgr::PostFormEventTask(const int64_t formId, const std::str
     auto formEventFunc = [formId, message, want, remoteObject]() {
         FormProviderTaskMgr::GetInstance().FireFormEvent(formId, message, want, remoteObject);
     };
-    FormProviderQueue::GetInstance().ScheduleTask(FORM_TASK_DELAY_TIME, formEventFunc);
+    ScheduleProviderTask(want, formEventFunc);
 }
 
 /**
@@ -205,7 +215,7 @@ void FormProviderTaskMgr::PostEventNotifyTask(const std::vector<int64_t> &formEv
     auto eventNotifyFunc = [formEvent, formVisibleType, want, remoteObject]() {
         FormProviderTaskMgr::GetInstance().EventNotify(formEvent, formVisibleType, want, remoteObject);
     };
-    FormProviderQueue::GetInstance().ScheduleTask(FORM_TASK_DELAY_TIME, eventNotifyFunc);
+    ScheduleProviderTask(want, eventNotifyFunc);
 }
 
 /**
@@ -221,15 +231,10 @@ void FormProviderTaskMgr::PostSizeChangedTask(const int64_t formId, const int32_
     const Rect &newRect, const Want &want, const sptr<IRemoteObject> &remoteObject)
 {
     HILOG_INFO("[%{public}s]Call", __FUNCTION__);
-    auto connectId = want.GetIntParam(Constants::FORM_CONNECT_ID, 0);
     auto sizeChangedFunc = [formId, newDimension, newRect, want, remoteObject]() {
         FormProviderTaskMgr::GetInstance().NotifySizeChanged(formId, newDimension, newRect, want, remoteObject);
     };
-    if (!FormProviderQueue::GetInstance().ScheduleTask(FORM_TASK_DELAY_TIME, sizeChangedFunc)) {
-        // The task will never run, so remove the connection directly to avoid leaking it.
-        HILOG_ERROR("ScheduleTask failed, remove connection directly, connectId:%{public}d", connectId);
-        RemoveConnection(connectId);
-    }
+    ScheduleProviderTask(want, sizeChangedFunc);
 }
 
 /**
