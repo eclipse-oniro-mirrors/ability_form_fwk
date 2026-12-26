@@ -774,6 +774,7 @@ void FormInfoMgr::RemoveUninstalledBundles(std::shared_ptr<ReloadContext> ctx)
         if (it->second->Empty()) {
             bundleFormInfoMap_.erase(it);
         }
+        
     }
     HILOG_INFO("batches end,formInfoMapSize:%{public}zu", bundleFormInfoMap_.size());
 }
