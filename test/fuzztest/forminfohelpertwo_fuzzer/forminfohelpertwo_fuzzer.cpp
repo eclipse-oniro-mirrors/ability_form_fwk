@@ -72,12 +72,12 @@ static FormInfo GenerateFormInfo(FuzzedDataProvider *fdp)
     return formInfo;
 }
 
-static std::vector<Metadata> GenerateTintMetadata(FuzzedDataProvider *fdp)
+static std::vector<FormCustomizeData> GenerateTintMetadata(FuzzedDataProvider *fdp)
 {
-    std::vector<Metadata> metadata;
+    std::vector<FormCustomizeData> metadata;
     int32_t count = fdp->ConsumeIntegralInRange<int32_t>(0, MAX_METADATA_SIZE);
     for (int32_t i = 0; i < count; i++) {
-        Metadata item;
+        FormCustomizeData item;
         if (fdp->ConsumeBool()) {
             item.name = "ohos.extension.form.enableTint";
             item.value = fdp->PickValueInArray<std::string>({"true", "false", "yes"});
