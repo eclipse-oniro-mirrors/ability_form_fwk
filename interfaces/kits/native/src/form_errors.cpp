@@ -62,6 +62,10 @@ static const std::unordered_map<int32_t, FormErrInfo> FORM_ERROR_CODES = {
         ERR_APPEXECFWK_FORM_INVALID_PARAM, { ERR_FORM_EXTERNAL_PARAM_INVALID, "" }
     },
     {
+        ERR_APPEXECFWK_FORM_INVALID_OVERFLOW_DURATION,
+        { ERR_FORM_EXTERNAL_PARAM_INVALID, "Parameter error. The overflowInfo duration is invalid." }
+    },
+    {
         ERR_APPEXECFWK_FORM_INVALID_FORM_ID,
         { ERR_FORM_EXTERNAL_PARAM_INVALID, "Parameter error. The formId is invalid." }
     },
@@ -90,6 +94,10 @@ static const std::unordered_map<int32_t, FormErrInfo> FORM_ERROR_CODES = {
         { ERR_FORM_EXTERNAL_PARAM_INVALID, "Parameter error. moduleName is not available." }
     },
     {
+        ERR_APPEXECFWK_FORM_INVALID_ABILITYNAME,
+        { ERR_FORM_EXTERNAL_PARAM_INVALID, "Parameter error. abilityName is not available." }
+    },
+    {
         ERR_APPEXECFWK_FORM_INVALID_PROVIDER_DATA, { ERR_FORM_EXTERNAL_PARAM_INVALID, "" }
     },
     {
@@ -111,7 +119,8 @@ static const std::unordered_map<int32_t, FormErrInfo> FORM_ERROR_CODES = {
         ERR_APPEXECFWK_FORM_NOT_EXIST_ID, { ERR_FORM_EXTERNAL_FORM_ID_NOT_EXIST, "" }
     },
     {
-        ERR_APPEXECFWK_FORM_PROVIDER_DATA_EMPTY, { ERR_FORM_EXTERNAL_PARAM_INVALID, "" }
+        ERR_APPEXECFWK_FORM_PROVIDER_DATA_EMPTY,
+        { ERR_FORM_EXTERNAL_PARAM_INVALID, "Parameter error. The formBindingData is empty." }
     },
     {
         ERR_APPEXECFWK_FORM_BIND_PROVIDER_FAILED, { ERR_FORM_EXTERNAL_FUNCTIONAL_ERROR, "fms bind provider failed." }

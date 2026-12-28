@@ -135,7 +135,7 @@ napi_value JsFormBindingData::OnCreateFormBindingDataEx(napi_env env, size_t arg
             }
             nativeValue = transValue;
         } else if (type != napi_undefined) {
-            NapiFormUtil::ThrowByExternalErrorCode(env, ERR_FORM_EXTERNAL_PARAM_INVALID);
+            NapiFormUtil::ThrowParamTypeError(env, "obj", "Object or string");
             return CreateJsUndefined(env);
         }
         ConvertFromJsValue(env, nativeValue, formDataStr);
