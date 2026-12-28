@@ -302,7 +302,7 @@ void EtsFormEditExtensionContext::OnStartUIAbility(ani_env *env, ani_object aniW
             nullptr);
         return;
     }
-    AsyncCallback(env, callback, EtsFormErrorUtil::CreateError(env, errCode),
+    AsyncCallback(env, callback, EtsFormErrorUtil::CreateErrorByInternalErrorCode(env, errCode),
         abilityResult);
     return;
 }
