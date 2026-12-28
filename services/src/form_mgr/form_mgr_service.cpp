@@ -775,6 +775,15 @@ void FormMgrService::OnStop()
 
     state_ = ServiceRunningState::STATE_NOT_START;
 
+#ifdef MEM_MGR_ENABLE
+    // Unsubscribe the app state listener to release the service-side strong reference.
+    // Keep the member non-null: OnAddSystemAbility re-subscribes *memStatusListener_
+    // when the memory manager SA (re)starts.
+    if (memStatusListener_ != nullptr) {
+        Memory::MemMgrClient::GetInstance().UnsubscribeAppState(*memStatusListener_);
+    }
+#endif
+
     UnsubscribeSystemEvents();
 
     DelayedSingleton<FormShareMgr>::GetInstance()->UnregisterObserver();
@@ -902,6 +911,11 @@ ErrCode FormMgrService::Init()
     SubscribeSystemEvents();
 
 #ifdef MEM_MGR_ENABLE
+    // Unsubscribe the previous generation (if any) before replacing it, so the
+    // service side does not keep a strong reference to a destroyed listener.
+    if (memStatusListener_ != nullptr) {
+        Memory::MemMgrClient::GetInstance().UnsubscribeAppState(*memStatusListener_);
+    }
     memStatusListener_ = std::make_shared<MemStatusListener>();
     Memory::MemMgrClient::GetInstance().SubscribeAppState(*memStatusListener_);
 #endif

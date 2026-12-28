@@ -223,6 +223,10 @@ ErrCode FormRenderMgrInner::UpdateRenderingForm(FormRecord &formRecord, const Fo
     }
     Want want;
     want.SetParams(wantParams);
+    // The update want is echoed back by the provider, so it may still carry host-injected
+    // keys. Pre-unlock rendering is authorized only by FormRenderMgr::RenderForm at add time.
+    want.RemoveParam(Constants::FORM_RENDER_WITHOUT_UNLOCK_STATE);
+    want.RemoveParam(Constants::FORM_RENDER_STATE);
     FillBundleInfo(want, formRecord.bundleName, formRecord.userId);
     if (wantParams.IsEmpty()) {
         want.SetParam(Constants::FORM_UPDATE_TYPE_KEY, Constants::ADAPTER_UPDATE_FORM);

@@ -1029,4 +1029,29 @@ HWTEST_F(FormRenderMgrTest, PreloadWithoutUnlock_003, TestSize.Level0)
     EXPECT_FALSE(GetLastRenderFormWant().GetBoolParam(Constants::FORM_RENDER_WITHOUT_UNLOCK_STATE, false));
     GTEST_LOG_(INFO) << "PreloadWithoutUnlock_003 end";
 }
+
+/**
+ * @tc.name: PreloadWithoutUnlock_004
+ * @tc.desc: RenderForm before unlock with a host-injected
+ *           FORM_RENDER_WITHOUT_UNLOCK_STATE key but non-system app clears
+ *           the forged key in the render want.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FormRenderMgrTest, PreloadWithoutUnlock_004, TestSize.Level0)
+{
+    GTEST_LOG_(INFO) << "PreloadWithoutUnlock_004 start";
+    FormRenderMgr formRenderMgr;
+    FormRecord formRecord;
+    formRecord.uiSyntax = FormType::ETS;
+    formRecord.formId = 1;
+    formRecord.userId = Constants::INVALID_USER_ID;
+    formRecord.isSystemApp = false;
+    Want want;
+    want.SetParam(Constants::FORM_RENDER_WITHOUT_UNLOCK_STATE, true);
+    WantParams wantParams = want.GetParams();
+    sptr<IRemoteObject> hostToken = nullptr;
+    EXPECT_EQ(ERR_OK, formRenderMgr.RenderForm(formRecord, wantParams, hostToken));
+    EXPECT_FALSE(GetLastRenderFormWant().GetBoolParam(Constants::FORM_RENDER_WITHOUT_UNLOCK_STATE, false));
+    GTEST_LOG_(INFO) << "PreloadWithoutUnlock_004 end";
+}
 }
