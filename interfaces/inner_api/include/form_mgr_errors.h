@@ -148,6 +148,9 @@ enum {
     ERR_APPEXECFWK_FORM_CD_INVALID_MSG_TYPE,
     // error code for APIs not supported on the emulator (external error 804)
     ERR_APPEXECFWK_FORM_EMULATOR_NOT_SUPPORTED,  // 2293873
+    // sub-reasons of OpenFormManagePage, produced by the API caller side only, mapped to external 16501000
+    ERR_APPEXECFWK_FORM_OPEN_MANAGER_BUNDLE_MISMATCH,  // 2293874
+    ERR_APPEXECFWK_FORM_OPEN_MANAGER_NOT_FOREGROUND,   // 2293875
 };
 
 // External Error Code

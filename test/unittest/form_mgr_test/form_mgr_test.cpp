@@ -486,8 +486,8 @@ HWTEST_F(FormMgrTest, FormMgrTest_0018, TestSize.Level1) {
     int errCode = ERR_APPEXECFWK_FORM_PERMISSION_DENY;
     auto result = FormMgr::GetInstance().GetErrorMessage(errCode);
 
-    EXPECT_EQ(result, "check permission denied, need to request ohos.permission.REQUIRE_FORM "
-        "or ohos.permission.INTERACT_ACROSS_LOCAL_ACCOUNTS.");
+    EXPECT_EQ(result, "Permission verification failed: operate form, missing Permission: "
+        "ohos.permission.REQUIRE_FORM or ohos.permission.INTERACT_ACROSS_LOCAL_ACCOUNTS.");
     GTEST_LOG_(INFO) << "FormMgrTest_0018 test ends";
 }
 
@@ -1113,7 +1113,7 @@ HWTEST_F(FormMgrTest, FormMgrTest_0053, TestSize.Level1) {
     int errCode = ERR_APPEXECFWK_FORM_COMMON_CODE;
     auto result = FormMgr::GetInstance().GetErrorMessage(errCode);
 
-    EXPECT_EQ(result, "An internal functional error occurred.");
+    EXPECT_EQ(result, "An internal functional error occurred. Internal error in form framework.");
     GTEST_LOG_(INFO) << "FormMgrTest_0053 test ends";
 }
 

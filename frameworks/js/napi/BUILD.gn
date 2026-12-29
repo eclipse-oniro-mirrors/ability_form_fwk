@@ -849,6 +849,10 @@ config("formutil_napi_public_config") {
 }
 
 ohos_shared_library("formutil_napi") {
+  # cfi_cross_dso: keep cross-DSO typeinfo/typeinfo-name and consumer-derived
+  # VTT/thunks visible in the map; re-check consumers after editing it.
+  version_script = "libformutil_napi.map"
+
   branch_protector_ret = "pac_ret"
 
   sanitize = {
@@ -1106,6 +1110,10 @@ ohos_shared_library("formeditextensioncontext_napi") {
 
 ################################### gen_form_edit_extension_ability ########################################
 ohos_shared_library("form_edit_extension") {
+  # cfi_cross_dso: keep cross-DSO typeinfo/typeinfo-name and consumer-derived
+  # VTT/thunks visible in the map; re-check consumers after editing it.
+  version_script = "libform_edit_extension.map"
+
   branch_protector_ret = "pac_ret"
   branch_protector_frt = "bti"
 
@@ -1183,6 +1191,10 @@ ohos_shared_library("form_edit_extension") {
 }
 
 ohos_shared_library("form_edit_extension_module") {
+  # cfi_cross_dso: keep cross-DSO typeinfo/typeinfo-name and consumer-derived
+  # VTT/thunks visible in the map; re-check consumers after editing it.
+  version_script = "libform_edit_extension_module.map"
+
   branch_protector_ret = "pac_ret"
   branch_protector_frt = "bti"
 
@@ -1246,6 +1258,10 @@ ohos_shared_library("form_edit_extension_module") {
 }
 
 ohos_shared_library("form_edit_extension_ani") {
+  # cfi_cross_dso: keep cross-DSO typeinfo/typeinfo-name and consumer-derived
+  # VTT/thunks visible in the map; re-check consumers after editing it.
+  version_script = "libform_edit_extension_ani.map"
+
   branch_protector_ret = "pac_ret"
 
   sanitize = {
@@ -1453,6 +1469,10 @@ ohos_shared_library("liveformextensioncontext_napi") {
 
 ################################### gen_live_form_extension_ability ########################################
 ohos_shared_library("live_form_extension") {
+  # cfi_cross_dso: keep cross-DSO typeinfo/typeinfo-name and consumer-derived
+  # VTT/thunks visible in the map; re-check consumers after editing it.
+  version_script = "liblive_form_extension.map"
+
   branch_protector_ret = "pac_ret"
   branch_protector_frt = "bti"
 
@@ -1529,6 +1549,10 @@ ohos_shared_library("live_form_extension") {
 }
 
 ohos_shared_library("live_form_extension_module") {
+  # cfi_cross_dso: keep cross-DSO typeinfo/typeinfo-name and consumer-derived
+  # VTT/thunks visible in the map; re-check consumers after editing it.
+  version_script = "liblive_form_extension_module.map"
+
   branch_protector_ret = "pac_ret"
   branch_protector_frt = "bti"
 
@@ -1593,6 +1617,10 @@ ohos_shared_library("live_form_extension_module") {
 }
 
 ohos_shared_library("live_form_extension_ani") {
+  # cfi_cross_dso: keep cross-DSO typeinfo/typeinfo-name and consumer-derived
+  # VTT/thunks visible in the map; re-check consumers after editing it.
+  version_script = "liblive_form_extension_ani.map"
+
   branch_protector_ret = "pac_ret"
 
   sanitize = {

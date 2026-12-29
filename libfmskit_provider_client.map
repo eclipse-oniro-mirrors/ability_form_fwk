@@ -1,0 +1,33 @@
+# Copyright (c) 2026 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Exported symbols of libfmskit_provider_client.z.so.
+# Consumers: ability_runtime (FormExtensionProviderClient), arkui_ace_engine
+# (AceFormAbility in adapter/ohos/entrance), form_fwk napi/ani bindings.
+# Kept hidden: everything else is internal implementation.
+
+{
+  global:
+    # OHOS::AppExecFwk::FormProviderClient
+    #   _ZN   non-const members (e.g. AcquireProviderFormInfo)
+    #   _ZNK  const members (e.g. CheckIsSystemApp)
+    #   _ZT*N vtable/typeinfo/typeinfo-name/VTT and non-virtual thunks;
+    #         consumers derive from this class, so the construction vtable
+    #         references the VTT and thunks defined here.
+    _ZN4OHOS10AppExecFwk18FormProviderClient*;
+    _ZNK4OHOS10AppExecFwk18FormProviderClient*;
+    _ZT*N4OHOS10AppExecFwk18FormProviderClient*;
+
+  local:
+    *;
+};

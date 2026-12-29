@@ -158,13 +158,16 @@ int32_t FormShareMgr::HandleRecvFormShareInfoFromRemoteTask(const FormShareInfo 
 
         shareInfo_.emplace(formShareInfoKey, info);
     }
+    std::shared_ptr<FormEventHandler> handler;
+    int64_t eventId = 0;
     {
         std::unique_lock<std::shared_mutex> guard(eventMapMutex_);
-        auto eventId = FormEventHandler::GetEventId();
+        eventId = FormEventHandler::GetEventId();
         eventMap_.emplace(eventId, formShareInfoKey);
-        if (eventHandler_ != nullptr) {
-            eventHandler_->ProcessEvent(MSG::FORM_SHARE_INFO_DELAY_MSG, eventId, FORM_SHARE_INFO_DELAY_TIMER);
-        }
+        handler = eventHandler_;
+    }
+    if (handler != nullptr) {
+        handler->ProcessEvent(MSG::FORM_SHARE_INFO_DELAY_MSG, eventId, FORM_SHARE_INFO_DELAY_TIMER);
     }
     auto ret = CheckFormPackage(info, formShareInfoKey, userId);
     if (ret == ERR_APPEXECFWK_FORM_FREE_INSTALLATION) {
@@ -189,7 +192,12 @@ int32_t FormShareMgr::CheckFormPackage(const FormShareInfo &info, const std::str
         return ERR_APPEXECFWK_FORM_COMMON_CODE;
     }
 
-    if (eventHandler_ == nullptr) {
+    std::shared_ptr<FormEventHandler> handler;
+    {
+        std::lock_guard<std::shared_mutex> guard(eventMapMutex_);
+        handler = eventHandler_;
+    }
+    if (handler == nullptr) {
         HILOG_ERROR("null eventHandler_");
         return ERR_APPEXECFWK_FORM_COMMON_CODE;
     }
@@ -199,7 +207,7 @@ int32_t FormShareMgr::CheckFormPackage(const FormShareInfo &info, const std::str
     auto eventId = FormEventHandler::GetEventId();
     HILOG_DEBUG("free install operator send event,eventId:%{public}" PRId64 ", key:%{public}s",
         eventId, formShareInfoKey.c_str());
-    eventHandler_->ProcessEvent(
+    handler->ProcessEvent(
         MSG::FORM_PACKAGE_FREE_INSTALL_DELAY_MSG, eventId, FORM_PACKAGE_FREE_INSTALL_TIMER);
 
     {

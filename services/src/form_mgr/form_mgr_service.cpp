@@ -115,7 +115,7 @@ const bool REGISTER_RESULT =
     SystemAbility::MakeAndRegisterAbility(DelayedSingleton<FormMgrService>::GetInstance().get());
 
 constexpr int32_t FORM_CON_NET_MAX = 100;
-
+constexpr const char *COMMON_EVENT_CUSTOM_HYBRID_DEVICE_MODE_CHANGE = "CUSTOM_HYBRID_PAD_MODE_CHANGE";
 FormMgrService::FormMgrService()
     : SystemAbility(FORM_MGR_SERVICE_ID, true),
       state_(ServiceRunningState::STATE_NOT_START),
@@ -241,7 +241,9 @@ void FormMgrService::ReportAddFormEvent(const int64_t formId, const Want &want)
     eventInfo.abilityName = want.GetElement().GetAbilityName();
     eventInfo.formDimension = static_cast<int64_t>(want.GetIntParam(Constants::PARAM_FORM_DIMENSION_KEY, 0));
     int32_t userId = FormUtil::GetCallerUserId(IPCSkeleton::GetCallingUid());
-    eventInfo.isDistributedForm = FormDistributedMgr::GetInstance().IsBundleDistributed(eventInfo.bundleName, userId);
+    int32_t appIndex = FormInfoMgr::GetInstance().GetBundleAppIndex(eventInfo.bundleName);
+    eventInfo.isDistributedForm = FormDistributedMgr::GetInstance().IsBundleDistributed(
+        eventInfo.bundleName, userId, appIndex);
     int ret = FormBmsHelper::GetInstance().GetCallerBundleName(eventInfo.hostBundleName);
     if (ret != ERR_OK || eventInfo.hostBundleName.empty()) {
         HILOG_ERROR("cannot get host bundle name by uid");
@@ -775,6 +777,15 @@ void FormMgrService::OnStop()
 
     state_ = ServiceRunningState::STATE_NOT_START;
 
+#ifdef MEM_MGR_ENABLE
+    // Unsubscribe the app state listener to release the service-side strong reference.
+    // Keep the member non-null: OnAddSystemAbility re-subscribes *memStatusListener_
+    // when the memory manager SA (re)starts.
+    if (memStatusListener_ != nullptr) {
+        Memory::MemMgrClient::GetInstance().UnsubscribeAppState(*memStatusListener_);
+    }
+#endif
+
     UnsubscribeSystemEvents();
 
     DelayedSingleton<FormShareMgr>::GetInstance()->UnregisterObserver();
@@ -820,6 +831,7 @@ void FormMgrService::SubscribeSystemEvents()
             matchingSkills.AddEvent(EventFwk::CommonEventSupport::COMMON_EVENT_SCREEN_ON);
             matchingSkills.AddEvent(EventFwk::CommonEventSupport::COMMON_EVENT_USER_STOPPED);
             matchingSkills.AddEvent(EventFwk::CommonEventSupport::COMMON_EVENT_USER_STARTED);
+            matchingSkills.AddEvent(COMMON_EVENT_CUSTOM_HYBRID_DEVICE_MODE_CHANGE);
             // init TimerReceiver
             EventFwk::CommonEventSubscribeInfo subscribeInfo(matchingSkills);
             subscribeInfo.SetThreadMode(EventFwk::CommonEventSubscribeInfo::COMMON);
@@ -902,6 +914,11 @@ ErrCode FormMgrService::Init()
     SubscribeSystemEvents();
 
 #ifdef MEM_MGR_ENABLE
+    // Unsubscribe the previous generation (if any) before replacing it, so the
+    // service side does not keep a strong reference to a destroyed listener.
+    if (memStatusListener_ != nullptr) {
+        Memory::MemMgrClient::GetInstance().UnsubscribeAppState(*memStatusListener_);
+    }
     memStatusListener_ = std::make_shared<MemStatusListener>();
     Memory::MemMgrClient::GetInstance().SubscribeAppState(*memStatusListener_);
 #endif

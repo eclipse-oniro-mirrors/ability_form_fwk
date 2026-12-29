@@ -28,12 +28,14 @@ namespace AAFwk {
 namespace {
 constexpr const char *JSON_KEY_USER_ID = "userId";
 constexpr const char *JSON_KEY_FORM_INFO = "formInfos";
+constexpr const char *JSON_KEY_APP_INDEX = "appIndex";
 const int32_t DEFAULT_RECT_SHAPE = 1;
 } // namespace
 
-FormInfoStorage::FormInfoStorage(int32_t userId, const std::vector<AppExecFwk::FormInfo> &formInfos)
+FormInfoStorage::FormInfoStorage(int32_t userId, const std::vector<AppExecFwk::FormInfo> &formInfos, int32_t appIndex)
 {
     this->userId = userId;
+    this->appIndex = appIndex;
     for (const auto &item : formInfos) {
         this->formInfos.push_back(item);
     }
@@ -243,6 +245,7 @@ void to_json(nlohmann::json &jsonObject, const FormInfoStorage &formInfoStorage)
 {
     jsonObject = nlohmann::json {
         {JSON_KEY_USER_ID, formInfoStorage.userId},
+        {JSON_KEY_APP_INDEX, formInfoStorage.appIndex},
         {JSON_KEY_FORM_INFO, formInfoStorage.formInfos}
     };
 }
@@ -252,6 +255,10 @@ void from_json(const nlohmann::json &jsonObject, FormInfoStorage &formInfoStorag
     if (jsonObject.contains(JSON_KEY_USER_ID) && !jsonObject.at(JSON_KEY_USER_ID).is_null() &&
         jsonObject.at(JSON_KEY_USER_ID).is_number_integer()) {
         formInfoStorage.userId = jsonObject.at(JSON_KEY_USER_ID).get<int32_t>();
+    }
+    if (jsonObject.contains(JSON_KEY_APP_INDEX) && !jsonObject.at(JSON_KEY_APP_INDEX).is_null() &&
+        jsonObject.at(JSON_KEY_APP_INDEX).is_number_integer()) {
+        formInfoStorage.appIndex = jsonObject.at(JSON_KEY_APP_INDEX).get<int32_t>();
     }
     if (jsonObject.contains(JSON_KEY_FORM_INFO) && !jsonObject.at(JSON_KEY_FORM_INFO).is_null() &&
         jsonObject.at(JSON_KEY_FORM_INFO).is_array()) {

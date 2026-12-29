@@ -382,14 +382,17 @@ napi_value JsFormProvider::OnOpenFormManager(napi_env env, size_t argc, napi_val
     }).detach();
 #endif
     if (ret != ERR_OK) {
-        HILOG_ERROR("fail to OpenFormManagePage,error code:%{public}d", static_cast<int>(ret));
-        if (ret == ERR_APPEXECFWK_FORM_GET_SYSMGR_FAILED ||
-            ret == ERR_APPEXECFWK_FORM_GET_INFO_FAILED || ret == ERR_APPEXECFWK_FORM_GET_BUNDLE_FAILED) {
-            NapiFormUtil::ThrowByInternalErrorCode(env, ret);
-        } else {
-            NapiFormUtil::Throw(env, ERR_FORM_EXTERNAL_FUNCTIONAL_ERROR,
-                FormErrors::GetInstance().GetErrorMsgByExternalErrorCode(ERR_FORM_EXTERNAL_FUNCTIONAL_ERROR));
+        if (ret == ERR_APPEXECFWK_FORM_INVALID_BUNDLENAME) {
+            ret = ERR_APPEXECFWK_FORM_OPEN_MANAGER_BUNDLE_MISMATCH;
+        } else if (ret == ERR_APPEXECFWK_FORM_NOT_TRUST) {
+            ret = ERR_APPEXECFWK_FORM_OPEN_MANAGER_NOT_FOREGROUND;
         }
+        int32_t externalErrorCode = 0;
+        std::string errorMessage;
+        FormMgr::GetInstance().GetExternalError(ret, externalErrorCode, errorMessage);
+        HILOG_ERROR("fail to OpenFormManagePage, errorCode:%{public}d, errorMessage:%{public}s",
+            externalErrorCode, errorMessage.c_str());
+        NapiFormUtil::Throw(env, externalErrorCode, errorMessage);
     }
     return CreateJsUndefined(env);
 }

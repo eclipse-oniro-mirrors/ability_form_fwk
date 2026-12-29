@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025 Huawei Device Co., Ltd.
+ * Copyright (c) 2025-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -16,6 +16,7 @@
 #ifndef OHOS_FORM_FWK_FORM_PROVIDER_TASK_MGR_H
 #define OHOS_FORM_FWK_FORM_PROVIDER_TASK_MGR_H
 
+#include <functional>
 #include <singleton.h>
 #include "configuration.h"
 #include "iremote_object.h"
@@ -225,6 +226,8 @@ private:
         const Want &want, const sptr<IRemoteObject> &remoteObject);
 
     void RemoveConnection(int32_t connectId);
+
+    void ScheduleProviderTask(const Want &want, std::function<void()> task);
 
     /**
     * @brief Notify form provider for updating form location.

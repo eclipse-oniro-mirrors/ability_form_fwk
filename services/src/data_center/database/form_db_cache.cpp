@@ -128,8 +128,22 @@ void FormDbCache::DeleteFormInfoByBundleName(const std::string &bundleName, cons
     std::vector<FormDBInfo> &removedDBForms, const int32_t appIndex)
 {
     HILOG_INFO("bundleName:%{public}s,appIndex:%{public}d", bundleName.c_str(), appIndex);
+    // Get all form records of the bundle first, then narrow down to the target instance(s):
+    // - Main instance (appIndex 0) removal also covers clones (appIndex 1~9999): removing the
+    //   main app uninstalls the whole bundle, so only secondary-mode forms (>= SECOND_MODE_INDEX)
+    //   are kept out.
+    // - Secondary mode instance (SECOND_MODE_INDEX) removal touches only its own forms.
+    // - Clone removal touches only the exact clone's forms.
     GetFormDBInfoCacheByBundleName(bundleName, userId, removedDBForms);
-    if (appIndex != Constants::MAIN_APP_INDEX) {
+    if (appIndex == Constants::MAIN_APP_INDEX) {
+        removedDBForms.erase(std::remove_if(removedDBForms.begin(), removedDBForms.end(),
+            [](const FormDBInfo &info) { return info.appIndex >= FormBmsHelper::SECOND_MODE_INDEX; }),
+            removedDBForms.end());
+    } else if (appIndex == FormBmsHelper::SECOND_MODE_INDEX) {
+        removedDBForms.erase(std::remove_if(removedDBForms.begin(), removedDBForms.end(),
+            [](const FormDBInfo &info) { return info.appIndex < FormBmsHelper::SECOND_MODE_INDEX; }),
+            removedDBForms.end());
+    } else {
         removedDBForms.erase(std::remove_if(removedDBForms.begin(), removedDBForms.end(),
             [appIndex](const FormDBInfo &info) { return info.appIndex != appIndex; }),
             removedDBForms.end());
@@ -568,38 +582,6 @@ int32_t FormDbCache::GetAllFormInfoSize()
     HILOG_INFO("[%{public}s]call", __FUNCTION__);
     std::lock_guard<std::mutex> lock(formDBInfosMutex_);
     return static_cast<int32_t>(formDBInfos_.size());
-}
-
-uint32_t FormDbCache::GetMultiAppFormVersionCode(const std::string &bundleName)
-{
-    std::lock_guard<std::mutex> lock(multiAppFormVersionCodeMutex_);
-    auto iter = multiAppFormVersionCodeMap_.find(bundleName);
-    if (iter != multiAppFormVersionCodeMap_.end()) {
-        return iter->second;
-    }
-    std::string versionCode;
-    if (FormInfoRdbStorageMgr::GetInstance().GetMultiAppFormVersionCode(bundleName, versionCode) != ERR_OK ||
-        versionCode.empty()) {
-        return 0;
-    }
-    int codeInt = 0;
-    if (!FormUtil::ConvertStringToInt(versionCode, codeInt)) {
-        return 0;
-    }
-    uint32_t code = (codeInt >= 0) ? static_cast<uint32_t>(codeInt) : 0;
-    multiAppFormVersionCodeMap_.emplace(bundleName, code);
-    return code;
-}
-
-void FormDbCache::UpdateMultiAppFormVersionCode(const std::string &bundleName, uint32_t versionCode)
-{
-    std::lock_guard<std::mutex> lock(multiAppFormVersionCodeMutex_);
-    auto iter = multiAppFormVersionCodeMap_.find(bundleName);
-    if (iter != multiAppFormVersionCodeMap_.end() && iter->second == versionCode) {
-        return;
-    }
-    multiAppFormVersionCodeMap_[bundleName] = versionCode;
-    FormInfoRdbStorageMgr::GetInstance().UpdateMultiAppFormVersionCode(bundleName, std::to_string(versionCode));
 }
 
 void FormDbCache::DeleteFormDBInfoCache(int64_t formId)

@@ -113,8 +113,8 @@ void TestBundleFormInfoBasic(FuzzedDataProvider *fdp)
     filter.bundleName = bundleName;
     filter.moduleName = moduleName;
     bundleFormInfo.GetFormsInfoByFilter(filter, formInfos, userId);
-
-    bundleFormInfo.UpdateStaticFormInfos(formInfos, userId);
+    FormInfoByAppIndex formInfoPair = {0, formInfos};
+    bundleFormInfo.UpdateStaticFormInfos(formInfoPair, userId);
     bundleFormInfo.Remove(userId);
 
     FormInfo formInfo = GenerateFuzzedFormInfo(fdp);

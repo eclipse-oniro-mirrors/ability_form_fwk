@@ -1,0 +1,35 @@
+# Copyright (c) 2026 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Exported symbols of libformutil_ani.z.so.
+# Consumers (all in-tree, verified by a full search of foundation/ and
+# vendor/, excluding tests): form_host_ani / form_agent_ani / formobserver_ani /
+# form_edit_extension libs, which link this shared library and reference the
+# free functions of namespace OHOS::AbilityRuntime::FormAniUtil
+# (UnwrapFormRect / ParseRecordString) through ani_form_util.h.
+# These are free functions with no class objects crossing the DSO boundary,
+# so no _ZNK / _ZT*N (vtable/typeinfo) rules are required.
+# Kept hidden: all internal implementation symbols and weak template or
+# libc++ instantiations (matched by the trailing local wildcard); consumers
+# either instantiate their own weak copies or resolve them from libc++ /
+# libform_common_info.z.so.
+
+{
+  global:
+    # OHOS::AbilityRuntime::FormAniUtil free functions (exported because
+    # sibling ANI .so's reference them across the DSO boundary)
+    _ZN4OHOS14AbilityRuntime11FormAniUtil*;
+
+  local:
+    *;
+};

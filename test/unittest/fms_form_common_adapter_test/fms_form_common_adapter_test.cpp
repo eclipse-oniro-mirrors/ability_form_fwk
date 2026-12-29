@@ -217,9 +217,9 @@ HWTEST_F(FmsFormCommonAdapterTest, GetFormConfigInfo_007, TestSize.Level1)
         .WillRepeatedly(DoAll(SetArgReferee<2>(formInfos), Return(ERR_OK)));
     EXPECT_CALL(*MockFormBmsHelper::obj, GetCallerBundleName(_))
         .WillRepeatedly(DoAll(SetArgReferee<0>("com.test.host"), Return(ERR_OK)));
-    EXPECT_CALL(*MockFormDistributedMgr::obj, IsBundleDistributed(_, _))
+    EXPECT_CALL(*MockFormDistributedMgr::obj, IsBundleDistributed(_, _, _))
         .WillRepeatedly(Return(false));
-    EXPECT_CALL(*MockFormDistributedMgr::obj, GetUiModuleName(_, _))
+    EXPECT_CALL(*MockFormDistributedMgr::obj, GetUiModuleName(_, _, _))
         .WillRepeatedly(Return(""));
     EXPECT_CALL(*MockFormBundleForbidMgr::obj, IsBundleForbidden(_))
         .WillRepeatedly(Return(false));
@@ -286,9 +286,9 @@ void RunStaleRefreshScenario(const std::vector<FormInfo> &bmsFormInfos, const st
         .WillRepeatedly(DoAll(SetArgReferee<2>(bmsFormInfos), Return(true)));
     EXPECT_CALL(*MockFormBmsHelper::obj, GetCallerBundleName(_))
         .WillRepeatedly(DoAll(SetArgReferee<0>("com.test.host"), Return(ERR_OK)));
-    EXPECT_CALL(*MockFormDistributedMgr::obj, IsBundleDistributed(_, _))
+    EXPECT_CALL(*MockFormDistributedMgr::obj, IsBundleDistributed(_, _, _))
         .WillRepeatedly(Return(false));
-    EXPECT_CALL(*MockFormDistributedMgr::obj, GetUiModuleName(_, _))
+    EXPECT_CALL(*MockFormDistributedMgr::obj, GetUiModuleName(_, _, _))
         .WillRepeatedly(Return(""));
     EXPECT_CALL(*MockFormBundleForbidMgr::obj, IsBundleForbidden(_))
         .WillRepeatedly(Return(false));
@@ -1094,9 +1094,9 @@ HWTEST_F(FmsFormCommonAdapterTest, CreateFormItemInfo_001, TestSize.Level1)
 
     EXPECT_CALL(*MockIPCSkeleton::obj, GetCallingUid())
         .WillRepeatedly(Return(TEST_CALLING_UID));
-    EXPECT_CALL(*MockFormDistributedMgr::obj, IsBundleDistributed(_, _))
+    EXPECT_CALL(*MockFormDistributedMgr::obj, IsBundleDistributed(_, _, _))
         .WillRepeatedly(Return(false));
-    EXPECT_CALL(*MockFormDistributedMgr::obj, GetUiModuleName(_, _))
+    EXPECT_CALL(*MockFormDistributedMgr::obj, GetUiModuleName(_, _, _))
         .WillRepeatedly(Return(""));
 
     auto result = FormCommonAdapter::GetInstance().CreateFormItemInfo(bundleInfo, formInfo, itemInfo);
@@ -1144,9 +1144,9 @@ HWTEST_F(FmsFormCommonAdapterTest, CreateFormItemInfo_002, TestSize.Level1)
 
     EXPECT_CALL(*MockIPCSkeleton::obj, GetCallingUid())
         .WillRepeatedly(Return(TEST_CALLING_UID));
-    EXPECT_CALL(*MockFormDistributedMgr::obj, IsBundleDistributed(_, _))
+    EXPECT_CALL(*MockFormDistributedMgr::obj, IsBundleDistributed(_, _, _))
         .WillRepeatedly(Return(false));
-    EXPECT_CALL(*MockFormDistributedMgr::obj, GetUiModuleName(_, _))
+    EXPECT_CALL(*MockFormDistributedMgr::obj, GetUiModuleName(_, _, _))
         .WillRepeatedly(Return(""));
 
     auto result = FormCommonAdapter::GetInstance().CreateFormItemInfo(bundleInfo, formInfo, itemInfo);
@@ -1628,9 +1628,9 @@ HWTEST_F(FmsFormCommonAdapterTest, GetFormItemInfo_001, TestSize.Level1)
         .WillRepeatedly(Return(TEST_CALLING_UID));
     EXPECT_CALL(*MockFormBmsHelper::obj, GetCallerBundleName(_))
         .WillRepeatedly(DoAll(SetArgReferee<0>("com.test.host"), Return(ERR_OK)));
-    EXPECT_CALL(*MockFormDistributedMgr::obj, IsBundleDistributed(_, _))
+    EXPECT_CALL(*MockFormDistributedMgr::obj, IsBundleDistributed(_, _, _))
         .WillRepeatedly(Return(false));
-    EXPECT_CALL(*MockFormDistributedMgr::obj, GetUiModuleName(_, _))
+    EXPECT_CALL(*MockFormDistributedMgr::obj, GetUiModuleName(_, _, _))
         .WillRepeatedly(Return(""));
 
     auto result = FormCommonAdapter::GetInstance().GetFormItemInfo(want, bundleInfo, formInfo, formItemInfo);
@@ -2389,9 +2389,9 @@ HWTEST_F(FmsFormCommonAdapterTest, GetFormConfigInfo_004, TestSize.Level1)
         .WillRepeatedly(DoAll(SetArgReferee<2>(formInfos), Return(ERR_OK)));
     EXPECT_CALL(*MockFormBmsHelper::obj, GetCallerBundleName(_))
         .WillRepeatedly(DoAll(SetArgReferee<0>("com.test.host"), Return(ERR_OK)));
-    EXPECT_CALL(*MockFormDistributedMgr::obj, IsBundleDistributed(_, _))
+    EXPECT_CALL(*MockFormDistributedMgr::obj, IsBundleDistributed(_, _, _))
         .WillRepeatedly(Return(false));
-    EXPECT_CALL(*MockFormDistributedMgr::obj, GetUiModuleName(_, _))
+    EXPECT_CALL(*MockFormDistributedMgr::obj, GetUiModuleName(_, _, _))
         .WillRepeatedly(Return(""));
     EXPECT_CALL(*MockFormBundleForbidMgr::obj, IsBundleForbidden(_))
         .WillRepeatedly(Return(false));
@@ -2459,9 +2459,9 @@ HWTEST_F(FmsFormCommonAdapterTest, GetFormConfigInfo_006, TestSize.Level1)
         .WillRepeatedly(DoAll(SetArgReferee<2>(formInfos), Return(ERR_OK)));
     EXPECT_CALL(*MockFormBmsHelper::obj, GetCallerBundleName(_))
         .WillRepeatedly(DoAll(SetArgReferee<0>("com.test.host"), Return(ERR_OK)));
-    EXPECT_CALL(*MockFormDistributedMgr::obj, IsBundleDistributed(_, _))
+    EXPECT_CALL(*MockFormDistributedMgr::obj, IsBundleDistributed(_, _, _))
         .WillRepeatedly(Return(false));
-    EXPECT_CALL(*MockFormDistributedMgr::obj, GetUiModuleName(_, _))
+    EXPECT_CALL(*MockFormDistributedMgr::obj, GetUiModuleName(_, _, _))
         .WillRepeatedly(Return(""));
     EXPECT_CALL(*MockIPCSkeleton::obj, GetCallingUid())
         .WillRepeatedly(Return(TEST_CALLING_UID));
@@ -3210,9 +3210,9 @@ HWTEST_F(FmsFormCommonAdapterTest, GetFormItemInfo_004, TestSize.Level1)
         .WillRepeatedly(Return(TEST_CALLING_UID));
     EXPECT_CALL(*MockFormBmsHelper::obj, GetCallerBundleName(_))
         .WillRepeatedly(DoAll(SetArgReferee<0>("com.test.host"), Return(ERR_OK)));
-    EXPECT_CALL(*MockFormDistributedMgr::obj, IsBundleDistributed(_, _))
+    EXPECT_CALL(*MockFormDistributedMgr::obj, IsBundleDistributed(_, _, _))
         .WillRepeatedly(Return(false));
-    EXPECT_CALL(*MockFormDistributedMgr::obj, GetUiModuleName(_, _))
+    EXPECT_CALL(*MockFormDistributedMgr::obj, GetUiModuleName(_, _, _))
         .WillRepeatedly(Return(""));
 
     auto result = FormCommonAdapter::GetInstance().GetFormItemInfo(want, bundleInfo, formInfo, formItemInfo);
@@ -3261,9 +3261,9 @@ HWTEST_F(FmsFormCommonAdapterTest, GetFormItemInfo_005, TestSize.Level1)
         .WillRepeatedly(Return(TEST_CALLING_UID));
     EXPECT_CALL(*MockFormBmsHelper::obj, GetCallerBundleName(_))
         .WillRepeatedly(DoAll(SetArgReferee<0>("com.test.host"), Return(ERR_OK)));
-    EXPECT_CALL(*MockFormDistributedMgr::obj, IsBundleDistributed(_, _))
+    EXPECT_CALL(*MockFormDistributedMgr::obj, IsBundleDistributed(_, _, _))
         .WillRepeatedly(Return(false));
-    EXPECT_CALL(*MockFormDistributedMgr::obj, GetUiModuleName(_, _))
+    EXPECT_CALL(*MockFormDistributedMgr::obj, GetUiModuleName(_, _, _))
         .WillRepeatedly(Return(""));
 
     auto result = FormCommonAdapter::GetInstance().GetFormItemInfo(want, bundleInfo, formInfo, formItemInfo);
@@ -3478,9 +3478,9 @@ HWTEST_F(FmsFormCommonAdapterTest, CreateFormItemInfo_003, TestSize.Level1)
 
     EXPECT_CALL(*MockIPCSkeleton::obj, GetCallingUid())
         .WillRepeatedly(Return(TEST_CALLING_UID));
-    EXPECT_CALL(*MockFormDistributedMgr::obj, IsBundleDistributed(_, _))
+    EXPECT_CALL(*MockFormDistributedMgr::obj, IsBundleDistributed(_, _, _))
         .WillRepeatedly(Return(false));
-    EXPECT_CALL(*MockFormDistributedMgr::obj, GetUiModuleName(_, _))
+    EXPECT_CALL(*MockFormDistributedMgr::obj, GetUiModuleName(_, _, _))
         .WillRepeatedly(Return(""));
 
     auto result = FormCommonAdapter::GetInstance().CreateFormItemInfo(bundleInfo, formInfo, itemInfo);
@@ -3531,9 +3531,9 @@ HWTEST_F(FmsFormCommonAdapterTest, CreateFormItemInfo_004, TestSize.Level1)
 
     EXPECT_CALL(*MockIPCSkeleton::obj, GetCallingUid())
         .WillRepeatedly(Return(TEST_CALLING_UID));
-    EXPECT_CALL(*MockFormDistributedMgr::obj, IsBundleDistributed(_, _))
+    EXPECT_CALL(*MockFormDistributedMgr::obj, IsBundleDistributed(_, _, _))
         .WillRepeatedly(Return(true));
-    EXPECT_CALL(*MockFormDistributedMgr::obj, GetUiModuleName(_, _))
+    EXPECT_CALL(*MockFormDistributedMgr::obj, GetUiModuleName(_, _, _))
         .WillRepeatedly(Return("ui_module"));
 
     auto result = FormCommonAdapter::GetInstance().CreateFormItemInfo(bundleInfo, formInfo, itemInfo);
@@ -3746,9 +3746,9 @@ HWTEST_F(FmsFormCommonAdapterTest, GetFormConfigInfo_008, TestSize.Level1)
         .WillRepeatedly(DoAll(SetArgReferee<2>(formInfos), Return(ERR_OK)));
     EXPECT_CALL(*MockFormBmsHelper::obj, GetCallerBundleName(_))
         .WillRepeatedly(DoAll(SetArgReferee<0>("com.test.host"), Return(ERR_OK)));
-    EXPECT_CALL(*MockFormDistributedMgr::obj, IsBundleDistributed(_, _))
+    EXPECT_CALL(*MockFormDistributedMgr::obj, IsBundleDistributed(_, _, _))
         .WillRepeatedly(Return(false));
-    EXPECT_CALL(*MockFormDistributedMgr::obj, GetUiModuleName(_, _))
+    EXPECT_CALL(*MockFormDistributedMgr::obj, GetUiModuleName(_, _, _))
         .WillRepeatedly(Return(""));
     EXPECT_CALL(*MockFormBundleForbidMgr::obj, IsBundleForbidden(_))
         .WillRepeatedly(Return(false));
@@ -3812,9 +3812,9 @@ HWTEST_F(FmsFormCommonAdapterTest, GetFormConfigInfo_009, TestSize.Level1)
         .WillRepeatedly(DoAll(SetArgReferee<2>(formInfos), Return(ERR_OK)));
     EXPECT_CALL(*MockFormBmsHelper::obj, GetCallerBundleName(_))
         .WillRepeatedly(DoAll(SetArgReferee<0>("com.test.host"), Return(ERR_OK)));
-    EXPECT_CALL(*MockFormDistributedMgr::obj, IsBundleDistributed(_, _))
+    EXPECT_CALL(*MockFormDistributedMgr::obj, IsBundleDistributed(_, _, _))
         .WillRepeatedly(Return(false));
-    EXPECT_CALL(*MockFormDistributedMgr::obj, GetUiModuleName(_, _))
+    EXPECT_CALL(*MockFormDistributedMgr::obj, GetUiModuleName(_, _, _))
         .WillRepeatedly(Return(""));
     EXPECT_CALL(*MockFormBundleForbidMgr::obj, IsBundleForbidden(_))
         .WillRepeatedly(Return(false));

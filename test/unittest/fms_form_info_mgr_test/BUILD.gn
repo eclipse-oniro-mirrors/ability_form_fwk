@@ -68,6 +68,10 @@ ohos_unittest("FmsFormInfoMgrReloadTest") {
 
   sources = [
     "form_info_mgr_reload_test.cpp",
+    "form_info_helper_appindex_test.cpp",
+    "bundle_form_info_update_test.cpp",
+    "form_info_mgr_remove_appindex_test.cpp",
+    "form_info_storage_appindex_test.cpp",
     "mock_form_util.cpp",
     "${form_fwk_path}/test/mock/src/mock_form_bms_helper.cpp",
     "${form_fwk_path}/test/mock/src/mock_form_data_mgr.cpp",

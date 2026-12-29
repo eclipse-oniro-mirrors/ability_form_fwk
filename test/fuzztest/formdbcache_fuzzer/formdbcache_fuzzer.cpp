@@ -148,7 +148,6 @@ bool DoSomethingInterestingWithMyAPI(FuzzedDataProvider *fdp)
     std::string moduleName = GenerateSafeString(fdp);
     int32_t userId = fdp->ConsumeIntegral<int32_t>();
     int32_t callingUid = fdp->ConsumeIntegral<int32_t>();
-    uint32_t versionCode = fdp->ConsumeIntegral<uint32_t>();
     std::vector<FormDBInfo> removedDBForms;
     std::vector<FormDBInfo> formDBInfos;
     formDbCache.GetAllFormDBInfoByBundleName(bundleName, userId, formDBInfos);
@@ -163,8 +162,6 @@ bool DoSomethingInterestingWithMyAPI(FuzzedDataProvider *fdp)
     std::map<int64_t, bool> foundFormsMap = {};
     OHOS::GenerateMapData(fdp, matchedFormIds, noHostDBFormsMap, foundFormsMap);
     formDbCache.BatchDeleteNoHostDBForms(callingUid, noHostDBFormsMap, foundFormsMap);
-    formDbCache.GetMultiAppFormVersionCode(bundleName);
-    formDbCache.UpdateMultiAppFormVersionCode(bundleName, versionCode);
 
     // Cover GetAllFormInfoSize (not in original fuzzer)
     formDbCache.GetAllFormInfoSize();

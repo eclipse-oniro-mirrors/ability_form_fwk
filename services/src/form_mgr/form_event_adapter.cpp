@@ -244,8 +244,6 @@ int FormEventAdapter::RouterEvent(const int64_t formId, Want &want,
         want.SetParam(Constants::PARAM_FORM_IDENTITY_KEY, std::to_string(formId));
     }
 
-    want.SetParam(Constants::PARAM_APP_CLONE_INDEX_KEY, 0);
-
     int64_t matchedFormId = FormDataMgr::GetInstance().FindMatchedFormId(formId);
     FormRecord record;
     bool bGetRecord = FormDataMgr::GetInstance().GetFormRecord(matchedFormId, record);
@@ -253,7 +251,7 @@ int FormEventAdapter::RouterEvent(const int64_t formId, Want &want,
         HILOG_ERROR("[%{public}s]not exist such form:%{public}" PRId64, __FUNCTION__, matchedFormId);
         return ERR_APPEXECFWK_FORM_NOT_EXIST_ID;
     }
-
+    want.SetParam(Constants::PARAM_APP_CLONE_INDEX_KEY, record.appIndex);
     {
         if (!FormBmsHelper::GetInstance().IsBundleMgrValid()) {
             HILOG_ERROR("[%{public}s]get bundleMgr failed", __FUNCTION__);

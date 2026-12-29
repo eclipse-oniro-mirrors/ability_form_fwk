@@ -25,6 +25,7 @@
 #include "form_constants.h"
 #include "form_info.h"
 #include "resource_manager.h"
+#include "bundle_form_info.h"
 
 namespace OHOS {
 namespace AppExecFwk {
@@ -39,12 +40,13 @@ struct ExtraFormInfo {
 class FormInfoHelper {
 public:
     static ErrCode LoadFormConfigInfoByBundleNames(const std::vector<std::string> &bundleNames, int32_t userId,
-        std::unordered_map<std::string, std::vector<FormInfo>> &formInfosMap);
+        std::unordered_map<std::string, FormInfoByAppIndex> &formInfosMap);
 
     static ErrCode LoadStageFormConfigInfo(
         const BundleInfo &bundleInfo, std::vector<FormInfo> &formInfos, int32_t userId = Constants::INVALID_USER_ID);
 
-    static void ResolveEnableTint(FormInfo &formInfo, bool isSystemApp);
+    static void ResolveEnableTint(FormInfo &formInfo, bool isSystemApp,
+        const std::vector<FormCustomizeData> &metadata);
 
 private:
     static bool IsAccountMetadataEnabled(const BundleInfo &bundleInfo,
@@ -74,7 +76,7 @@ private:
     static void PrintLoadStageFormConfigInfo(const FormInfo &formInfo, bool hasDistributedForm);
 
     static void SetDistributedBundleStatus(int32_t userId, const std::string &entryModule, const std::string &uiModule,
-        const std::string &bundleInfoName, bool hasDistributedForm);
+        const std::string &bundleInfoName, bool hasDistributedForm, int32_t appIndex);
 
     static void LoadProfileFormInfos(std::vector<FormInfo> &formInfos, const BundleInfo &bundleInfo,
         const ExtensionAbilityInfo &extensionInfo, const std::vector<std::string> &profileInfos,

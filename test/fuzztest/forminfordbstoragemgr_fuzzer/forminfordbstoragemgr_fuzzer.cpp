@@ -89,14 +89,6 @@ bool DoSomethingInterestingWithMyAPI(const char* data, size_t size)
     // Test UpdateFormVersionCode
     formInfoRdbStorageMgr.UpdateFormVersionCode();
 
-    // Test GetMultiAppFormVersionCode
-    std::string testBundleName(data, size);
-    formInfoRdbStorageMgr.GetMultiAppFormVersionCode(testBundleName, versionCode);
-
-    // Test UpdateMultiAppFormVersionCode
-    std::string testVersionCode(data, size);
-    formInfoRdbStorageMgr.UpdateMultiAppFormVersionCode(testBundleName, testVersionCode);
-
     return true;
 }
 }

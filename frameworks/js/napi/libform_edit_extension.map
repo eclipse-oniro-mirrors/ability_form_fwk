@@ -1,0 +1,47 @@
+# Copyright (c) 2026 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Exported symbols of libform_edit_extension.z.so.
+# Consumers: libform_edit_extension_ani.z.so (EtsFormEditExtension derives from
+# FormEditExtension and constructs FormEditExtensionContext via make_shared)
+# and libform_edit_extension_module.z.so (FormEditExtension::Create).
+# Kept hidden: JsFormEditExtension / JsFormEditExtensionImpl /
+# JsFormEditExtensionContext (used only inside this library),
+# CreateETSFormEditExtension (only called by FormEditExtension::Create here),
+# and all other internal implementation symbols (trailing local wildcard).
+
+{
+  global:
+    # Per exported class, three patterns are required:
+    #   _ZN  -- non-const member functions
+    #   _ZNK -- const member functions (mangles with K before N)
+    #   _ZT*N -- vtable/typeinfo/typeinfo-name/VTT (_ZTV/_ZTI/_ZTS/_ZTT) and
+    #            non-virtual/virtual thunks (_ZThn<off>_N/_ZTv<off>_N)
+    # Missing _ZNK/_ZTT/_ZTh causes undefined symbols in consumers that derive
+    # from these classes (e.g. EtsFormEditExtension in the _ani library).
+
+    # OHOS::AbilityRuntime::FormEditExtension (base class of the JS and ETS
+    # edit extensions; created by the module loader lib via ::Create)
+    _ZN4OHOS14AbilityRuntime17FormEditExtension*;
+    _ZNK4OHOS14AbilityRuntime17FormEditExtension*;
+    _ZT*N4OHOS14AbilityRuntime17FormEditExtension*;
+
+    # OHOS::AbilityRuntime::FormEditExtensionContext (constructed via
+    # std::make_shared by libform_edit_extension_ani and this library)
+    _ZN4OHOS14AbilityRuntime24FormEditExtensionContext*;
+    _ZNK4OHOS14AbilityRuntime24FormEditExtensionContext*;
+    _ZT*N4OHOS14AbilityRuntime24FormEditExtensionContext*;
+
+  local:
+    *;
+};

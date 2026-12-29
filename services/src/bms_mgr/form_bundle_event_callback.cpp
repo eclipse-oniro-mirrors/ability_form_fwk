@@ -20,6 +20,7 @@
 #include "form_mgr/form_mgr_queue.h"
 #include "feature/bundle_distributed/form_distributed_mgr.h"
 #include "common/util/form_util.h"
+#include "bms_mgr/form_bms_helper.h"
 
 namespace OHOS {
 namespace AppExecFwk {
@@ -109,7 +110,7 @@ void FormBundleEventCallback::HandleBundleChange(const std::string &bundleName, 
 void FormBundleEventCallback::HandlePackageRemoved(const std::string &bundleName, int32_t userId,
     int32_t appIndex)
 {
-    if (appIndex != Constants::MAIN_APP_INDEX) {
+    if (appIndex != Constants::MAIN_APP_INDEX && appIndex != FormBmsHelper::SECOND_MODE_INDEX) {
         // Clone removed: only remove this clone's forms
         std::function<void()> taskFunc = [bundleName, userId, appIndex]() {
             FormEventUtil::HandleProviderRemoved(bundleName, userId, appIndex);
@@ -117,16 +118,18 @@ void FormBundleEventCallback::HandlePackageRemoved(const std::string &bundleName
         FormMgrQueue::GetInstance().ScheduleTask(0, taskFunc);
         return;
     }
-    // Main app removed: remove all forms and clean bundle-level state
-    FormEventUtil::HandleBundleFormInfoRemoved(bundleName, userId);
-    std::function<void()> taskFunc = [bundleName, userId]() {
-        FormEventUtil::HandleProviderRemoved(bundleName, userId, Constants::MAIN_APP_INDEX);
+    // Main app removed: remove all forms and clean bundle-level state.
+    // appIndex matters for the dual-mode secondary (10000): its static form info is
+    // per-instance, while bundle-level state below still targets the whole bundle.
+    FormEventUtil::HandleBundleFormInfoRemoved(bundleName, userId, appIndex);
+    std::function<void()> taskFunc = [bundleName, userId, appIndex]() {
+        FormEventUtil::HandleProviderRemoved(bundleName, userId, appIndex);
         // Clear forbidden form db on uninstall; health control resets on reinstall
         FormBundleForbidMgr::GetInstance().SetBundleForbiddenStatus(bundleName, false);
         DistributedModule distributedModule;
         distributedModule.userId = userId;
-        FormDistributedMgr::GetInstance().SetBundleDistributedStatus(bundleName, false, distributedModule);
-        // Align with forbid/distributed: unregister on main app uninstall only (clones still hold the key)
+        FormDistributedMgr::GetInstance().SetBundleDistributedStatus(bundleName, false, distributedModule, appIndex);
+        // Align with forbid/distributed: unregister on main/second app uninstall only (clones still hold the key)
         FormBundleLockMgr::GetInstance().SetBundleLockStatus(bundleName, false);
     };
     FormMgrQueue::GetInstance().ScheduleTask(0, taskFunc);

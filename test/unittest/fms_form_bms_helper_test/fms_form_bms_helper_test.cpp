@@ -27,6 +27,7 @@
 #include "gmock/gmock.h"
 #include "iremote_proxy.h"
 #include "iremote_stub.h"
+#include "parameters.h"
 #include "want.h"
 #define private public
 #define protected public
@@ -40,6 +41,9 @@ using namespace testing::ext;
 namespace OHOS {
 
 namespace AppExecFwk {
+// Keep in sync with the source-side key of persist.sceneboard.ispcmode.
+constexpr const char *PARAM_PC_MODE_FOR_TEST = "persist.sceneboard.ispcmode";
+
 bool g_mockRegisterBundleEventCallback = false;
 bool g_mockUnregisterBundleEventCallback = false;
 
@@ -1429,6 +1433,63 @@ HWTEST_F(FmsFormBmsHelperTest, FormBmsHelper_SetAndClearBundleManager_001, TestS
     EXPECT_EQ(formBmsHelper.bundleInstallerProxy_, nullptr);
     EXPECT_EQ(formBmsHelper.hasRegisterBundleEvent_, false);
     GTEST_LOG_(INFO) << "FormBmsHelper_SetAndClearBundleManager_001 end";
+}
+
+/**
+ * @tc.name: FormBmsHelper_IsSecondaryMode_001
+ * @tc.desc: IsSecondaryMode returns the constructor default (false) before UpdateDeviceMode is called.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FmsFormBmsHelperTest, FormBmsHelper_IsSecondaryMode_001, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "FormBmsHelper_IsSecondaryMode_001 start";
+    FormBmsHelper formBmsHelper;
+    EXPECT_FALSE(formBmsHelper.IsSecondaryMode());
+    GTEST_LOG_(INFO) << "FormBmsHelper_IsSecondaryMode_001 end";
+}
+
+/**
+ * @tc.name: FormBmsHelper_UpdateDeviceMode_001
+ * @tc.desc: UpdateDeviceMode keeps main mode when current mode equals the configured main mode.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FmsFormBmsHelperTest, FormBmsHelper_UpdateDeviceMode_001, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "FormBmsHelper_UpdateDeviceMode_001 start";
+    FormBmsHelper formBmsHelper;
+    formBmsHelper.isSecondaryMode_ = true;
+    // Default environment: pc mode param unset -> PAD mode, main mode param unset -> PAD mode.
+    formBmsHelper.UpdateDeviceMode();
+    EXPECT_FALSE(formBmsHelper.IsSecondaryMode());
+    EXPECT_FALSE(formBmsHelper.isSecondaryMode_);
+    GTEST_LOG_(INFO) << "FormBmsHelper_UpdateDeviceMode_001 end";
+}
+
+/**
+ * @tc.name: FormBmsHelper_UpdateDeviceMode_002
+ * @tc.desc: UpdateDeviceMode switches to second mode when current mode differs from the main mode.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FmsFormBmsHelperTest, FormBmsHelper_UpdateDeviceMode_002, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "FormBmsHelper_UpdateDeviceMode_002 start";
+    FormBmsHelper formBmsHelper;
+    // Force PC mode so currentMode("1") differs from default main mode("0").
+    // Prefer mocking the device-mode source instead of writing persist.* parameters.
+    // If unavoidable, guard restore:·
+    struct ParamRestore {
+        std::string value;
+        ~ParamRestore() { OHOS::system::SetParameter(PARAM_PC_MODE_FOR_TEST, value.c_str()); }
+    } guard{OHOS::system::GetParameter(PARAM_PC_MODE_FOR_TEST, "false")};
+    OHOS::system::SetParameter(PARAM_PC_MODE_FOR_TEST, "true");
+    formBmsHelper.UpdateDeviceMode();
+    EXPECT_TRUE(formBmsHelper.IsSecondaryMode());
+
+    // Restore the param and verify the state falls back to main mode.
+    ASSERT_TRUE(OHOS::system::SetParameter(PARAM_PC_MODE_FOR_TEST, "false"));
+    formBmsHelper.UpdateDeviceMode();
+    EXPECT_FALSE(formBmsHelper.IsSecondaryMode());
+    GTEST_LOG_(INFO) << "FormBmsHelper_UpdateDeviceMode_002 end";
 }
 } // namespace AppExecFwk
 } // namespace OHOS

@@ -1216,7 +1216,8 @@ napi_value NapiFormHost::OnShareForm(napi_env env, size_t argc, napi_value* argv
     int32_t errCode = ERR_OK;
     if (argc > ARGS_SIZE_THREE || argc < ARGS_SIZE_TWO) {
         HILOG_ERROR("[%{public}s]wrong number of arguments", __FUNCTION__);
-        errCode = ERR_ADD_INVALID_PARAM;
+        NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "2 or 3");
+        return CreateJsUndefined(env);
     }
 
     std::string strFormId =

@@ -45,7 +45,7 @@ public:
 
     ErrCode UpdateStaticFormInfos(const std::string &bundleName, int32_t userId);
 
-    ErrCode Remove(const std::string &bundleName, int32_t userId);
+    ErrCode Remove(const std::string &bundleName, int32_t userId, int32_t appIndex = 0);
 
     ErrCode GetAllFormsInfo(std::vector<FormInfo> &formInfos, int32_t userId);
 
@@ -100,7 +100,7 @@ public:
     bool IsDeleteCacheInUpgradeScene(const FormInfo &formInfo);
 
     void UpdateFormShowConfigs(const std::vector<FormCustomConfig> &configs);
-
+    int32_t GetBundleAppIndex(const std::string &bundleName);
 private:
     // ===== Types =====
 
@@ -142,12 +142,14 @@ private:
         // Atomic: written by RemoveUserId, read at batch boundaries; thread safety must
         // not depend on the implicit same-queue assumption of the callers.
         std::atomic<bool> aborted {false};
+        bool isSecondaryMode = false;
     };
 
     // Batch executor: re-submits onto ReloadQueue (serial chaining).
     // Returns false if submission failed (queue full/shutdown); caller must clean up ctx.
     // Tests replace this member directly via #define private public (no test-only setter).
     using BatchExecutor = std::function<bool(std::function<void()>)>;
+    using VersionByAppIndex = std::pair<int32_t, std::uint32_t>;
 
     // ===== Member functions =====
 
@@ -157,10 +159,10 @@ private:
     static ErrCode CheckDynamicFormInfo(FormInfo &formInfo, const BundleInfo &bundleInfo);
     ErrCode LoadFormInfosFromDb();
     static ErrCode GetBundleVersionMap(
-        std::unordered_map<std::string, std::uint32_t> &bundleVersionMap, int32_t userId);
+        std::unordered_map<std::string, VersionByAppIndex> &bundleVersionMap, int32_t userId);
     // Pure classification without side effects: reads bundleFormInfoMap_, no Remove, no map mutation.
     BundleClassifyResult ClassifyBundles(bool isNeedUpdateAll, int32_t userId,
-        const std::unordered_map<std::string, std::uint32_t> &bundleVersionMap) const;
+        const std::unordered_map<std::string, VersionByAppIndex> &bundleVersionMap) const;
     // T0: load DB, fetch version map, classify, build ctx, dispatch first batch.
     void StartReloadBatches(std::shared_ptr<ReloadContext> ctx);
     // Handle GetBundleVersionMap failure: exponential backoff retry, give-up reports FAULT.
@@ -178,12 +180,12 @@ private:
     // Single batch: BMS load outside lock, map update inside lock.
     ErrCode ProcessBundleBatch(const std::vector<std::string> &bundleNames, int32_t userId);
     // In-lock memory merge of one loaded batch; collects RDB writes for the caller's batch commit.
-    void MergeBundleBatch(std::unordered_map<std::string, std::vector<FormInfo>> &formInfosMap, int32_t userId,
+    void MergeBundleBatch(std::unordered_map<std::string, FormInfoByAppIndex> &formInfosMap, int32_t userId,
         std::vector<std::pair<std::string, std::string>> &dirtyStorages,
         std::vector<std::string> &removedStorages);
     // Submit next batch task via batchExecutor_; on failure, fire callbacks to avoid leaking ctx.
     void SubmitBatchTask(std::shared_ptr<ReloadContext> ctx, std::function<void()> task);
-
+    void UpdateBundleAppIndex(std::unordered_map<std::string, VersionByAppIndex> &bundleVersionMap);
     // ===== Member variables =====
 
     // In-flight reload registry: prevents duplicate chains when multiple trigger sources
@@ -200,6 +202,10 @@ private:
     std::unordered_map<std::string, std::shared_ptr<BundleFormInfo>> bundleFormInfoMap_ {};
     mutable std::shared_mutex reloadUserIdsMutex_;
     std::unordered_set<int32_t> reloadUserIds_;
+    // Reload bookkeeping per mode: BMS reports different bundle info in PC mode, so a mode
+    // switch must allow a fresh reload even if the user was already reloaded in the other mode.
+    std::unordered_set<int32_t> secondReloadUserIds_;
+    bool isSecondaryMode_ = false;
     std::once_flag startOnceFlag_;
     ErrCode startResult_ = ERR_OK;
     std::map<std::string, bool> appFormVisibleNotifyMap_;

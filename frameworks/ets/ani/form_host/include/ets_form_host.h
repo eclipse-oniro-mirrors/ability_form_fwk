@@ -31,6 +31,8 @@
 namespace OHOS {
 namespace AbilityRuntime {
 
+constexpr ani_size REFERENCES_MAX_NUMBER = 16;
+
 class FormRouterProxyCallbackClient : public std::enable_shared_from_this<FormRouterProxyCallbackClient> {
 public:
     FormRouterProxyCallbackClient(ani_vm* vm, ani_ref callback): m_vm(vm), m_callback(callback)
@@ -69,12 +71,18 @@ public:
                 return;
             }
 
+            if (env->CreateLocalScope(REFERENCES_MAX_NUMBER) != ANI_OK) {
+                HILOG_ERROR("CreateLocalScope failed");
+                return;
+            }
             ani_object aniWant = AppExecFwk::WrapWant(env, want);
             auto res = FormAniUtil::InvokeCallback(env, static_cast<ani_object>(sharedThis->m_callback), aniWant);
             if (!res) {
                 HILOG_ERROR("Cannot call callback");
+                env->DestroyLocalScope();
                 return;
             }
+            env->DestroyLocalScope();
         });
     }
 

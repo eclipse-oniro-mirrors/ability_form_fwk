@@ -16,6 +16,10 @@ import("//build/ohos.gni")
 import("//foundation/ability/form_fwk/form_fwk.gni")
 
 ohos_shared_library("formProvider_ani") {
+  # cfi_cross_dso: keep cross-DSO typeinfo/typeinfo-name and consumer-derived
+  # VTT/thunks visible in the map; re-check consumers after editing it.
+  version_script = "libformProvider_ani.map"
+
   branch_protector_ret = "pac_ret"
 
   sanitize = {
