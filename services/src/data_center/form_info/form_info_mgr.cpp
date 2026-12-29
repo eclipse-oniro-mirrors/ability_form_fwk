@@ -788,7 +788,6 @@ void FormInfoMgr::RemoveUninstalledBundles(std::shared_ptr<ReloadContext> ctx)
             continue;
         }
         HILOG_WARN("bundle %{public}s not in versionMap and not installed,Remove", bundleName.c_str());
-        auto appIndex = it->second->GetCurrentAppIndex();
         it->second->Remove(ctx->userId, appIndex);
         if (it->second->Empty()) {
             bundleFormInfoMap_.erase(it);
