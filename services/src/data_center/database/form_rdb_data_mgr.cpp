@@ -37,6 +37,7 @@ constexpr const char *FORM_DB_STATICS_MONITOR = "FormRdbStatisticsMonitor";
 const int32_t FORM_KEY_INDEX = 0;
 const int32_t FORM_VALUE_INDEX = 1;
 const int64_t MIN_FORM_RDB_REBUILD_INTERVAL = 10000; // 10s
+const ssize_t FORM_DB_WAL_START_CHECKPOINT_SIZE = 512 * 1024; // 512KB
 } // namespace
 RdbStoreDataCallBackFormInfoStorage::RdbStoreDataCallBackFormInfoStorage(const std::string &rdbPath)
     : rdbPath_(rdbPath)
@@ -778,7 +779,7 @@ std::shared_ptr<NativeRdb::RdbStore> FormRdbDataMgr::LoadRdbStore()
     rdbStoreConfig.SetHaMode(NativeRdb::HAMode::MAIN_REPLICA);
     // WAL peaks near 1MB, below the 20MB default, so TryCheckPoint never issues
     // SQLITE_CHECKPOINT_TRUNCATE and the WAL keeps its high-water mark forever.
-    rdbStoreConfig.SetStartCheckpointSize(512 * 1024);
+    rdbStoreConfig.SetStartCheckpointSize(FORM_DB_WAL_START_CHECKPOINT_SIZE);
     int32_t errCode = NativeRdb::E_OK;
     RdbStoreDataCallBackFormInfoStorage rdbDataCallBack(rdbPath);
 
