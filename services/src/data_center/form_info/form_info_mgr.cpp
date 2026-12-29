@@ -119,7 +119,7 @@ ErrCode FormInfoMgr::UpdateStaticFormInfos(const std::string &bundleName, int32_
         bundleFormInfoPtr = std::make_shared<BundleFormInfo>(bundleName);
     }
 
-    std::unordered_map<std::string, std::vector<FormInfo>> formInfosMap;
+    std::unordered_map<std::string, FormInfoByAppIndex> formInfosMap;
     std::vector<std::string> bundleNames;
     bundleNames.push_back(bundleName);
     ErrCode errCode = FormInfoHelper::LoadFormConfigInfoByBundleNames(bundleNames, userId, formInfosMap);
@@ -127,11 +127,12 @@ ErrCode FormInfoMgr::UpdateStaticFormInfos(const std::string &bundleName, int32_
         HILOG_ERROR("get formInfosMap fail,errCode:%{public}d", errCode);
         return errCode;
     }
-    std::vector<FormInfo> formInfos;
+    FormInfoByAppIndex formInfos;
     for (auto &formInfoPair : formInfosMap) {
         formInfos = formInfoPair.second;
         break;
     }
+    bundleFormInfoPtr->SetDifferentPackage(formInfos.first == FormBmsHelper::SECOND_MODE_INDEX);
     errCode = bundleFormInfoPtr->UpdateStaticFormInfos(formInfos, userId);
     if (errCode != ERR_OK) {
         HILOG_ERROR("UpdateStaticFormInfos failed");
@@ -148,7 +149,7 @@ ErrCode FormInfoMgr::UpdateStaticFormInfos(const std::string &bundleName, int32_
     return ERR_OK;
 }
 
-ErrCode FormInfoMgr::Remove(const std::string &bundleName, int32_t userId)
+ErrCode FormInfoMgr::Remove(const std::string &bundleName, int32_t userId, int32_t appIndex)
 {
     if (bundleName.empty()) {
         HILOG_ERROR("[%{public}s]empty bundleName", __FUNCTION__);
@@ -164,7 +165,7 @@ ErrCode FormInfoMgr::Remove(const std::string &bundleName, int32_t userId)
 
     ErrCode errCode = ERR_OK;
     if (bundleFormInfoIter->second != nullptr) {
-        errCode = bundleFormInfoIter->second->Remove(userId);
+        errCode = bundleFormInfoIter->second->Remove(userId, appIndex);
     }
 
     if (bundleFormInfoIter->second && bundleFormInfoIter->second->Empty()) {
@@ -436,6 +437,7 @@ ErrCode FormInfoMgr::AddDynamicFormInfo(FormInfo &formInfo, int32_t userId)
         bundleFormInfoPtr = bundleFormInfoIter->second;
     } else {
         bundleFormInfoPtr = std::make_shared<BundleFormInfo>(formInfo.bundleName);
+        bundleFormInfoPtr->SetDifferentPackage(bundleInfo.appIndex == FormBmsHelper::SECOND_MODE_INDEX);
     }
 
     return bundleFormInfoPtr->AddDynamicFormInfo(formInfo, userId);
@@ -521,9 +523,14 @@ ErrCode FormInfoMgr::ReloadFormInfos(const int32_t userId, std::function<void()>
 {
     HITRACE_METER_NAME(HITRACE_TAG_ABILITY_MANAGER, __PRETTY_FUNCTION__);
     HILOG_INFO("userId:%{public}d", userId);
+    FormBmsHelper::GetInstance().UpdateDeviceMode();
     {
-        std::shared_lock<std::shared_mutex> lock(reloadUserIdsMutex_);
-        if (reloadUserIds_.count(userId) != 0) {
+        std::unique_lock<std::shared_mutex> lock(reloadUserIdsMutex_);
+        isSecondaryMode_ = FormBmsHelper::GetInstance().IsSecondaryMode();
+        // Dedup per current mode only: a mode switch reuses the other mode's set
+        // so the reload is re-triggered with PC-specific bundle info.
+        if ((isSecondaryMode_ == false && reloadUserIds_.count(userId) != 0) ||
+            (isSecondaryMode_ == true && secondReloadUserIds_.count(userId) != 0)) {
             HILOG_INFO("userId %{public}d already reloaded,skip", userId);
             lock.unlock();
             if (doneCallback != nullptr) {
@@ -560,6 +567,7 @@ ErrCode FormInfoMgr::ReloadFormInfos(const int32_t userId, std::function<void()>
         }
         ctx = std::make_shared<ReloadContext>();
         ctx->userId = userId;
+        ctx->isSecondaryMode = isSecondaryMode_;
         if (doneCallback != nullptr) {
             ctx->doneCallbacks.push_back(std::move(doneCallback));
         }
@@ -583,12 +591,13 @@ void FormInfoMgr::StartReloadBatches(std::shared_ptr<ReloadContext> ctx)
         });
         return;
     }
-    std::unordered_map<std::string, std::uint32_t> bundleVersionMap;
+    std::unordered_map<std::string, VersionByAppIndex> bundleVersionMap;
     ErrCode result = GetBundleVersionMap(bundleVersionMap, ctx->userId);
     if (result != ERR_OK) {
         HandleReloadRetry(ctx, result);
         return;
     }
+    UpdateBundleAppIndex(bundleVersionMap);
     std::string versionCode;
     FormInfoRdbStorageMgr::GetInstance().GetFormVersionCode(versionCode);
     int oldVersionCode = 0;
@@ -733,7 +742,11 @@ void FormInfoMgr::FinishReloadBatches(std::shared_ptr<ReloadContext> ctx)
     std::vector<std::function<void()>> callbacks;
     {
         std::unique_lock<std::shared_mutex> lock(reloadUserIdsMutex_);
-        reloadUserIds_.insert(ctx->userId);
+        if (ctx->isSecondaryMode) {
+            secondReloadUserIds_.insert(ctx->userId);
+        } else {
+            reloadUserIds_.insert(ctx->userId);
+        }
         reloadingCtxs_.erase(ctx->userId);
         callbacks.swap(ctx->doneCallbacks);
     }
@@ -769,19 +782,23 @@ void FormInfoMgr::RemoveUninstalledBundles(std::shared_ptr<ReloadContext> ctx)
         if (it == bundleFormInfoMap_.end()) {
             continue;
         }
+        auto appIndex = it->second->GetCurrentAppIndex();
+        if (ctx->isSecondaryMode && appIndex == 0) {
+            HILOG_WARN("remove %{public}s appIndex == 0 in secondary mode, skip.", bundleName.c_str());
+            continue;
+        }
         HILOG_WARN("bundle %{public}s not in versionMap and not installed,Remove", bundleName.c_str());
-        it->second->Remove(ctx->userId);
+        it->second->Remove(ctx->userId, appIndex);
         if (it->second->Empty()) {
             bundleFormInfoMap_.erase(it);
         }
-        
     }
     HILOG_INFO("batches end,formInfoMapSize:%{public}zu", bundleFormInfoMap_.size());
 }
 
 ErrCode FormInfoMgr::ProcessBundleBatch(const std::vector<std::string> &bundleNames, int32_t userId)
 {
-    std::unordered_map<std::string, std::vector<FormInfo>> formInfosMap;
+    std::unordered_map<std::string, FormInfoByAppIndex> formInfosMap;
     ErrCode errCode = FormInfoHelper::LoadFormConfigInfoByBundleNames(bundleNames, userId, formInfosMap);
     if (errCode != ERR_OK) {
         HILOG_ERROR("LoadFormConfigInfoByBundleNames fail,errCode:%{public}d", errCode);
@@ -802,7 +819,7 @@ ErrCode FormInfoMgr::ProcessBundleBatch(const std::vector<std::string> &bundleNa
     return ERR_OK;
 }
 
-void FormInfoMgr::MergeBundleBatch(std::unordered_map<std::string, std::vector<FormInfo>> &formInfosMap,
+void FormInfoMgr::MergeBundleBatch(std::unordered_map<std::string, FormInfoByAppIndex> &formInfosMap,
     int32_t userId, std::vector<std::pair<std::string, std::string>> &dirtyStorages,
     std::vector<std::string> &removedStorages)
 {
@@ -815,13 +832,14 @@ void FormInfoMgr::MergeBundleBatch(std::unordered_map<std::string, std::vector<F
             HILOG_WARN("empty bundleName,skip");
             continue;
         }
-        std::vector<FormInfo> &formInfos = formInfoPair.second;
+        FormInfoByAppIndex &formInfos = formInfoPair.second;
         auto bundleFormInfoIter = bundleFormInfoMap_.find(bundleName);
         std::shared_ptr<BundleFormInfo> bundleFormInfoPtr;
         if (bundleFormInfoIter != bundleFormInfoMap_.end()) {
             bundleFormInfoPtr = bundleFormInfoIter->second;
         } else {
             bundleFormInfoPtr = std::make_shared<BundleFormInfo>(bundleName);
+            bundleFormInfoPtr->SetDifferentPackage(formInfoPair.second.first == FormBmsHelper::SECOND_MODE_INDEX);
         }
         std::string storageJson;
         bool needRemoveStorage = false;
@@ -864,6 +882,7 @@ void FormInfoMgr::ClearReloadUserId(int32_t userId)
 {
     HILOG_INFO("clear reload userId:%{public}d", userId);
     std::unique_lock<std::shared_mutex> lock(reloadUserIdsMutex_);
+    secondReloadUserIds_.erase(userId);
     reloadUserIds_.erase(userId);
 }
 
@@ -885,7 +904,8 @@ ErrCode FormInfoMgr::RemoveUserId(int32_t userId)
     {
         std::unique_lock<std::shared_timed_mutex> guard(bundleFormInfoMapMutex_);
         for (auto it = bundleFormInfoMap_.begin(); it != bundleFormInfoMap_.end();) {
-            it->second->Remove(userId);
+            it->second->Remove(userId, 0);
+            it->second->Remove(userId, FormBmsHelper::SECOND_MODE_INDEX);
             if (it->second->Empty()) {
                 it = bundleFormInfoMap_.erase(it);
             } else {
@@ -900,9 +920,31 @@ ErrCode FormInfoMgr::RemoveUserId(int32_t userId)
 bool FormInfoMgr::HasReloadedFormInfos(int32_t userId)
 {
     std::shared_lock<std::shared_mutex> lock(reloadUserIdsMutex_);
-    bool reloaded = reloadUserIds_.count(userId) != 0;
+    bool reloaded = isSecondaryMode_ ? secondReloadUserIds_.count(userId) != 0 : reloadUserIds_.count(userId) != 0;
     HILOG_DEBUG("userId %{public}d reloaded state %{public}d", userId, reloaded);
     return reloaded;
+}
+
+void FormInfoMgr::UpdateBundleAppIndex(
+    std::unordered_map<std::string, VersionByAppIndex> &bundleVersionMap)
+{
+    std::unique_lock<std::shared_timed_mutex> guard(bundleFormInfoMapMutex_);
+    for (const auto &bundleVersion : bundleVersionMap) {
+        auto it = bundleFormInfoMap_.find(bundleVersion.first);
+        if (it != bundleFormInfoMap_.end()) {
+            it->second->SetDifferentPackage(bundleVersion.second.first == FormBmsHelper::SECOND_MODE_INDEX);
+        }
+    }
+}
+
+int32_t FormInfoMgr::GetBundleAppIndex(const std::string &bundleName)
+{
+    std::shared_lock<std::shared_timed_mutex> guard(bundleFormInfoMapMutex_);
+    auto it = bundleFormInfoMap_.find(bundleName);
+    if (it != bundleFormInfoMap_.end()) {
+        return it->second->GetCurrentAppIndex();
+    }
+    return 0;
 }
 
 ErrCode FormInfoMgr::GetAppFormVisibleNotifyByBundleName(const std::string &bundleName,
@@ -965,7 +1007,7 @@ bool FormInfoMgr::IsDeleteCacheInUpgradeScene(const FormInfo &formInfo)
 }
 
 ErrCode FormInfoMgr::GetBundleVersionMap(
-    std::unordered_map<std::string, std::uint32_t> &bundleVersionMap, int32_t userId)
+    std::unordered_map<std::string, VersionByAppIndex> &bundleVersionMap, int32_t userId)
 {
     if (!FormBmsHelper::GetInstance().IsBundleMgrValid()) {
         HILOG_ERROR("get bundleMgr failed");
@@ -988,19 +1030,25 @@ ErrCode FormInfoMgr::GetBundleVersionMap(
 
     // get names of bundles that must contain stage forms
     for (auto &extensionInfo : extensionInfos) {
-        bundleVersionMap.emplace(std::move(extensionInfo.bundleName), extensionInfo.applicationInfo.versionCode);
+        VersionByAppIndex version = {
+            extensionInfo.appIndex < FormBmsHelper::SECOND_MODE_INDEX ? 0 : FormBmsHelper::SECOND_MODE_INDEX,
+            extensionInfo.applicationInfo.versionCode };
+        bundleVersionMap.emplace(std::move(extensionInfo.bundleName), version);
     }
     // get names of bundles that may contain fa forms
     for (auto &bundleInfo : bundleInfos) {
         if (!bundleInfo.abilityInfos.empty() && !bundleInfo.abilityInfos[0].isStageBasedModel) {
-            bundleVersionMap.emplace(std::move(bundleInfo.name), bundleInfo.versionCode);
+            VersionByAppIndex version = {
+                bundleInfo.appIndex < FormBmsHelper::SECOND_MODE_INDEX ? 0 : FormBmsHelper::SECOND_MODE_INDEX,
+                bundleInfo.versionCode };
+            bundleVersionMap.emplace(std::move(bundleInfo.name), version);
         }
     }
     return ERR_OK;
 }
 
 FormInfoMgr::BundleClassifyResult FormInfoMgr::ClassifyBundles(bool isNeedUpdateAll, int32_t userId,
-    const std::unordered_map<std::string, std::uint32_t> &bundleVersionMap) const
+    const std::unordered_map<std::string, VersionByAppIndex> &bundleVersionMap) const
 {
     BundleClassifyResult result;
     for (const auto &bundleFormInfoPair : bundleFormInfoMap_) {
@@ -1026,13 +1074,15 @@ FormInfoMgr::BundleClassifyResult FormInfoMgr::ClassifyBundles(bool isNeedUpdate
         }
 
         if (!isNeedUpdateAll) {
-            uint32_t newVersionCode = bundleVersionPair->second;
-            uint32_t oldVersionCode = bundleFormInfoPair.second->GetVersionCode(userId);
+            uint32_t newVersionCode = bundleVersionPair->second.second;
+            uint32_t oldVersionCode = bundleFormInfoPair.second->GetVersionCode(userId,
+                bundleVersionPair->second.first);
             if (oldVersionCode == newVersionCode) {
                 continue;
             }
-            HILOG_INFO("bundle %{public}s version changed,old:%{public}u,new:%{public}u,userId:%{public}d",
-                bundleName.c_str(), oldVersionCode, newVersionCode, userId);
+            HILOG_INFO(
+                "bundle %{public}s version,old:%{public}u,new:%{public}u,userId:%{public}d,appIndex:%{public}d",
+                bundleName.c_str(), oldVersionCode, newVersionCode, userId, bundleVersionPair->second.first);
         }
         result.updateBundles.push_back(bundleName);
     }
