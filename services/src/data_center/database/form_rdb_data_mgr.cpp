@@ -776,6 +776,9 @@ std::shared_ptr<NativeRdb::RdbStore> FormRdbDataMgr::LoadRdbStore()
         NativeRdb::SecurityLevel::S1);
     rdbStoreConfig.SetAllowRebuild(true);
     rdbStoreConfig.SetHaMode(NativeRdb::HAMode::MAIN_REPLICA);
+    // WAL peaks near 1MB, below the 20MB default, so TryCheckPoint never issues
+    // SQLITE_CHECKPOINT_TRUNCATE and the WAL keeps its high-water mark forever.
+    rdbStoreConfig.SetStartCheckpointSize(512 * 1024);
     int32_t errCode = NativeRdb::E_OK;
     RdbStoreDataCallBackFormInfoStorage rdbDataCallBack(rdbPath);
 
