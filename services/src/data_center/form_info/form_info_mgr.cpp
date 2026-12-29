@@ -883,11 +883,8 @@ void FormInfoMgr::ClearReloadUserId(int32_t userId)
 {
     HILOG_INFO("clear reload userId:%{public}d", userId);
     std::unique_lock<std::shared_mutex> lock(reloadUserIdsMutex_);
-    if (isSecondaryMode_) {
-        secondReloadUserIds_.erase(userId);
-    } else {
-        reloadUserIds_.erase(userId);
-    }
+    secondReloadUserIds_.erase(userId);
+    reloadUserIds_.erase(userId);
 }
 
 ErrCode FormInfoMgr::RemoveUserId(int32_t userId)
