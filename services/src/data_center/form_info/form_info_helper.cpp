@@ -97,7 +97,7 @@ bool FormInfoHelper::LoadSharedModuleInfo(const BundleInfo &bundleInfo, HapModul
 }
 
 ErrCode FormInfoHelper::LoadFormConfigInfoByBundleNames(const std::vector<std::string> &bundleNames,
-    int32_t userId, std::unordered_map<std::string, std::vector<FormInfo>> &formInfosMap)
+    int32_t userId, std::unordered_map<std::string, FormInfoByAppIndex> &formInfosMap)
 {
     HITRACE_METER_NAME(HITRACE_TAG_ABILITY_MANAGER, __PRETTY_FUNCTION__);
     if (bundleNames.empty()) {
@@ -138,7 +138,10 @@ ErrCode FormInfoHelper::LoadFormConfigInfoByBundleNames(const std::vector<std::s
         } else {
             LoadAbilityFormConfigInfo(bundleInfo, formInfos);
         }
-        formInfosMap.emplace(std::move(bundleInfo.name), std::move(formInfos));
+        FormInfoByAppIndex info = {
+            bundleInfo.appIndex < FormBmsHelper::SECOND_MODE_INDEX ? 0 : FormBmsHelper::SECOND_MODE_INDEX,
+            std::move(formInfos) };
+        formInfosMap.emplace(std::move(bundleInfo.name), std::move(info));
     }
     return ERR_OK;
 }
@@ -310,7 +313,7 @@ void FormInfoHelper::LoadFormsForExtension(const std::shared_ptr<BundleMgrClient
     HapModuleInfo sharedModule;
     bool hasDistributedForm = LoadSharedModuleInfo(bundleInfo, sharedModule);
     SetDistributedBundleStatus(userId, bundleInfo.entryModuleName, sharedModule.moduleName,
-        bundleInfo.name, hasDistributedForm);
+        bundleInfo.name, hasDistributedForm, bundleInfo.appIndex);
     std::vector<std::string> profileInfos {};
     std::vector<std::string> templateProfileInfos {};
     ExtraFormInfo extraFormInfo { hasDistributedForm, sharedModule.moduleName, false };
@@ -400,13 +403,14 @@ void FormInfoHelper::PrintLoadStageFormConfigInfo(const FormInfo &formInfo, bool
 }
 
 void FormInfoHelper::SetDistributedBundleStatus(int32_t userId, const std::string &entryModule,
-    const std::string &uiModule, const std::string &bundleInfoName, bool hasDistributedForm)
+    const std::string &uiModule, const std::string &bundleInfoName, bool hasDistributedForm, int32_t appIndex)
 {
     DistributedModule distributedModule;
     distributedModule.userId = userId;
     distributedModule.entryModule = entryModule;
     distributedModule.uiModule = uiModule;
-    FormDistributedMgr::GetInstance().SetBundleDistributedStatus(bundleInfoName, hasDistributedForm, distributedModule);
+    FormDistributedMgr::GetInstance().SetBundleDistributedStatus(
+        bundleInfoName, hasDistributedForm, distributedModule, appIndex);
 }
 
 ErrCode FormInfoHelper::LoadAbilityFormConfigInfo(const BundleInfo &bundleInfo, std::vector<FormInfo> &formInfos)

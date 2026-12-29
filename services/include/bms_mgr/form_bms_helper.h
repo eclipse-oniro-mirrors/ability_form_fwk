@@ -314,7 +314,20 @@ public:
      */
     bool GetBundleInfos(int32_t flag, std::vector<BundleInfo> &bundleInfos, int32_t userId);
 
+    /**
+     * @brief Update device mode flag. Compares the current device mode (PC/PAD)
+     *        with the preset dual mode, and updates the internal second mode flag.
+     */
+    void UpdateDeviceMode();
+
+    /**
+     * @brief Check whether the device is currently in second mode (the current
+     *        device mode differs from the preset dual mode).
+     * @return Returns true if in secondary mode, false main mode.
+     */
+    bool IsSecondaryMode();
     static constexpr int64_t INVALID_UID = -1;
+    static constexpr int32_t SECOND_MODE_INDEX = 10000;
 private:
     /**
      * @brief Generate module key.
@@ -337,6 +350,9 @@ private:
     std::mutex registerMutex_;
     std::mutex iBundleInstallerMutex_;
     bool hasRegisterBundleEvent_ = false;
+    std::mutex deviceModeMutex_;
+    // false if device mode is main mode
+    bool isSecondaryMode_ = false;
 };
 }  // namespace AppExecFwk
 }  // namespace OHOS

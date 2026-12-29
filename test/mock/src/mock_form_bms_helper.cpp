@@ -167,5 +167,22 @@ ErrCode FormBmsHelper::GetAppProvisionInfo(const std::string &bundleName, int32_
     }
     return ERR_APPEXECFWK_FORM_GET_BMS_FAILED;
 }
+
+void FormBmsHelper::UpdateDeviceMode()
+{
+    GTEST_LOG_(INFO) << "UpdateDeviceMode called";
+    if (AppExecFwk::MockFormBmsHelper::obj) {
+        AppExecFwk::MockFormBmsHelper::obj->UpdateDeviceMode();
+    }
+}
+
+bool FormBmsHelper::IsSecondaryMode()
+{
+    GTEST_LOG_(INFO) << "IsSecondaryMode called";
+    if (AppExecFwk::MockFormBmsHelper::obj) {
+        return AppExecFwk::MockFormBmsHelper::obj->IsSecondaryMode();
+    }
+    return false;
+}
 }  // namespace AppExecFwk
 }  // namespace OHOS

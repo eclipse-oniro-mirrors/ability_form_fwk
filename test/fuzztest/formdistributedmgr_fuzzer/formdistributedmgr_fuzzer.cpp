@@ -61,7 +61,7 @@ void DoSomethingInterestingWithMyAPI(const char* data, size_t size)
     distributedModule.entryModule = "entry_module";
     distributedModule.uiModule = "ui_module";
     distributedModule.extraValue = "extra_value";
-    formDistributedMgr.SetBundleDistributedStatus(bundleName, isDistributed, distributedModule);
+    formDistributedMgr.SetBundleDistributedStatus(bundleName, isDistributed, distributedModule, 0);
 
     // Test GetUiModuleName
     formDistributedMgr.GetUiModuleName(bundleName, userId);

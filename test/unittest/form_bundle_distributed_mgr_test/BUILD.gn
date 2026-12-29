@@ -28,6 +28,7 @@ ohos_unittest("FormBundleDistributedTest") {
   configs = [ ":Form_Bundle_Distributed_config" ]
 
   sources = [
+    "form_bundle_distributed_mgr_instance_test.cpp",
     "form_bundle_distributed_mgr_test.cpp",
   ]
 

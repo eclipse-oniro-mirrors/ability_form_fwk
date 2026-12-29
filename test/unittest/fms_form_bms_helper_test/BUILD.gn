@@ -58,6 +58,7 @@ ohos_unittest("FmsFormBmsHelperTest") {
     "hitrace:hitrace_meter",
     "hitrace:libhitracechain",
     "huks:libhukssdk",
+    "init:libbegetutil",
     "ipc:ipc_core",
     "relational_store:native_rdb",
     "safwk:system_ability_fwk",

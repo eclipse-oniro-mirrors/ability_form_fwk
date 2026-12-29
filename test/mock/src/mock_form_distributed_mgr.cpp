@@ -26,30 +26,30 @@ std::shared_ptr<MockFormDistributedMgr> MockFormDistributedMgr::obj = nullptr;
 FormDistributedMgr::FormDistributedMgr() {}
 FormDistributedMgr::~FormDistributedMgr() {}
 
-bool FormDistributedMgr::IsBundleDistributed(const std::string &bundleName, int32_t userId)
+bool FormDistributedMgr::IsBundleDistributed(const std::string &bundleName, int32_t userId, int32_t appIndex)
 {
     GTEST_LOG_(INFO) << "IsBundleDistributed called";
     if (AppExecFwk::MockFormDistributedMgr::obj) {
-        return AppExecFwk::MockFormDistributedMgr::obj->IsBundleDistributed(bundleName, userId);
+        return AppExecFwk::MockFormDistributedMgr::obj->IsBundleDistributed(bundleName, userId, appIndex);
     }
     return false;
 }
 
-std::string FormDistributedMgr::GetUiModuleName(const std::string &bundleName, int32_t userId)
+std::string FormDistributedMgr::GetUiModuleName(const std::string &bundleName, int32_t userId, int32_t appIndex)
 {
     GTEST_LOG_(INFO) << "GetUiModuleName called";
     if (AppExecFwk::MockFormDistributedMgr::obj) {
-        return AppExecFwk::MockFormDistributedMgr::obj->GetUiModuleName(bundleName, userId);
+        return AppExecFwk::MockFormDistributedMgr::obj->GetUiModuleName(bundleName, userId, appIndex);
     }
     return "";
 }
 void FormDistributedMgr::SetBundleDistributedStatus(const std::string &bundleName, bool isDistributed,
-    const DistributedModule &distributedModule)
+    const DistributedModule &distributedModule, int32_t appIndex)
 {
     GTEST_LOG_(INFO) << "SetBundleDistributedStatus called";
     if (AppExecFwk::MockFormDistributedMgr::obj) {
         AppExecFwk::MockFormDistributedMgr::obj->SetBundleDistributedStatus(
-            bundleName, isDistributed, distributedModule);
+            bundleName, isDistributed, distributedModule, appIndex);
     }
 }
 }  // namespace AppExecFwk

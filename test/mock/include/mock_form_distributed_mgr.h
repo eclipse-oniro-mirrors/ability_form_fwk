@@ -27,10 +27,10 @@ namespace AppExecFwk {
 class AbstractMockFormDistributedMgr {
 public:
     virtual ~AbstractMockFormDistributedMgr() = default;
-    virtual bool IsBundleDistributed(const std::string &bundleName, int32_t userId) = 0;
-    virtual std::string GetUiModuleName(const std::string &bundleName, int32_t userId) = 0;
+    virtual bool IsBundleDistributed(const std::string &bundleName, int32_t userId, int32_t appIndex) = 0;
+    virtual std::string GetUiModuleName(const std::string &bundleName, int32_t userId, int32_t appIndex) = 0;
     virtual void SetBundleDistributedStatus(const std::string &bundleName, bool isDistributed,
-        const DistributedModule &distributedModule) = 0;
+        const DistributedModule &distributedModule, int32_t appIndex) = 0;
 };
 
 class MockFormDistributedMgr : public AbstractMockFormDistributedMgr {
@@ -38,10 +38,10 @@ public:
     static std::shared_ptr<MockFormDistributedMgr> obj;
     MockFormDistributedMgr() = default;
     ~MockFormDistributedMgr() override = default;
-    MOCK_METHOD2(IsBundleDistributed, bool(const std::string &bundleName, int32_t userId));
-    MOCK_METHOD2(GetUiModuleName, std::string(const std::string &bundleName, int32_t userId));
-    MOCK_METHOD3(SetBundleDistributedStatus, void(const std::string &bundleName, bool isDistributed,
-        const DistributedModule &distributedModule));
+    MOCK_METHOD3(IsBundleDistributed, bool(const std::string &bundleName, int32_t userId, int32_t appIndex));
+    MOCK_METHOD3(GetUiModuleName, std::string(const std::string &bundleName, int32_t userId, int32_t appIndex));
+    MOCK_METHOD4(SetBundleDistributedStatus, void(const std::string &bundleName, bool isDistributed,
+        const DistributedModule &distributedModule, int32_t appIndex));
 };
 }  // namespace AppExecFwk
 }  // namespace OHOS

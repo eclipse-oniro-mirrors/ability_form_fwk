@@ -128,8 +128,22 @@ void FormDbCache::DeleteFormInfoByBundleName(const std::string &bundleName, cons
     std::vector<FormDBInfo> &removedDBForms, const int32_t appIndex)
 {
     HILOG_INFO("bundleName:%{public}s,appIndex:%{public}d", bundleName.c_str(), appIndex);
+    // Get all form records of the bundle first, then narrow down to the target instance(s):
+    // - Main instance (appIndex 0) removal also covers clones (appIndex 1~9999): removing the
+    //   main app uninstalls the whole bundle, so only secondary-mode forms (>= SECOND_MODE_INDEX)
+    //   are kept out.
+    // - Secondary mode instance (SECOND_MODE_INDEX) removal touches only its own forms.
+    // - Clone removal touches only the exact clone's forms.
     GetFormDBInfoCacheByBundleName(bundleName, userId, removedDBForms);
-    if (appIndex != Constants::MAIN_APP_INDEX) {
+    if (appIndex == Constants::MAIN_APP_INDEX) {
+        removedDBForms.erase(std::remove_if(removedDBForms.begin(), removedDBForms.end(),
+            [](const FormDBInfo &info) { return info.appIndex >= FormBmsHelper::SECOND_MODE_INDEX; }),
+            removedDBForms.end());
+    } else if (appIndex == FormBmsHelper::SECOND_MODE_INDEX) {
+        removedDBForms.erase(std::remove_if(removedDBForms.begin(), removedDBForms.end(),
+            [](const FormDBInfo &info) { return info.appIndex < FormBmsHelper::SECOND_MODE_INDEX; }),
+            removedDBForms.end());
+    } else {
         removedDBForms.erase(std::remove_if(removedDBForms.begin(), removedDBForms.end(),
             [appIndex](const FormDBInfo &info) { return info.appIndex != appIndex; }),
             removedDBForms.end());

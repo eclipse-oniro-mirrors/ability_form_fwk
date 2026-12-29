@@ -29,7 +29,7 @@ constexpr int32_t USERID_INDEX = 1;
 constexpr int32_t ENTRYMODULE_INDEX = 2;
 constexpr int32_t UIMODULE_INDEX = 3;
 constexpr int32_t VALUE_INDEX = 4;
-constexpr const char* KEY = "KEY";
+constexpr const char* KEY = "KEY"; // KEY = BUNDLENAME + USERID [+ APPINDEX when non-zero]
 constexpr const char* USERID = "USERID";
 constexpr const char* ENTRYMODULE = "ENTRYMODULE";
 constexpr const char* UIMODULE = "UIMODULE";
@@ -40,6 +40,17 @@ const std::unordered_map<std::string, std::string> TABLE_EXTRA_COLUMNS = {
     { UIMODULE, "TEXT" },
     { VALUE, "TEXT" },
 };
+
+// Dual-mode/clone instances share bundleName; appIndex keeps their records apart.
+// Main instance (appIndex 0) intentionally uses the pre-appIndex key format so
+// records written by old versions remain valid without any migration.
+std::string MakeMapKey(const std::string &bundleName, int32_t userId, int32_t appIndex = 0)
+{
+    if (appIndex == 0) {
+        return bundleName + std::to_string(userId);
+    }
+    return bundleName + std::to_string(userId) + "_" + std::to_string(appIndex);
+}
 
 bool ReadDistributedModuleFromResultSet(const std::shared_ptr<NativeRdb::AbsSharedResultSet> &resultSet,
     std::string &key, DistributedModule &module)
@@ -109,7 +120,7 @@ bool FormDistributedMgr::Init()
     return true;
 }
 
-bool FormDistributedMgr::IsBundleDistributed(const std::string &bundleName, int32_t userId)
+bool FormDistributedMgr::IsBundleDistributed(const std::string &bundleName, int32_t userId, int32_t appIndex)
 {
     if (bundleName.empty() || userId == Constants::INVALID_USER_ID) {
         HILOG_ERROR("[%{public}s]invalid bundleName or userId,userId:%{public}d", __FUNCTION__, userId);
@@ -122,12 +133,12 @@ bool FormDistributedMgr::IsBundleDistributed(const std::string &bundleName, int3
     }
 
     std::shared_lock<std::shared_mutex> lock(bundleDistributedMapMutex_);
-    auto iter = distributedBundleMap_.find(bundleName + std::to_string(userId));
+    auto iter = distributedBundleMap_.find(MakeMapKey(bundleName, userId, appIndex));
     return iter != distributedBundleMap_.end();
 }
 
 void FormDistributedMgr::SetBundleDistributedStatus(
-    const std::string &bundleName, bool isDistributed, const DistributedModule &distributedModule)
+    const std::string &bundleName, bool isDistributed, const DistributedModule &distributedModule, int32_t appIndex)
 {
     if (bundleName.empty()) {
         HILOG_ERROR("invalid bundleName");
@@ -140,16 +151,16 @@ void FormDistributedMgr::SetBundleDistributedStatus(
     }
 
     std::unique_lock<std::shared_mutex> lock(bundleDistributedMapMutex_);
-    HILOG_INFO("set bundle:%{public}s distributed status:%{public}d,userId:%{public}d",
-        bundleName.c_str(), isDistributed, distributedModule.userId);
-    std::string key = bundleName + std::to_string(distributedModule.userId);
+    HILOG_INFO("set bundle:%{public}s distributed status:%{public}d,userId:%{public}d,appIndex:%{public}d",
+        bundleName.c_str(), isDistributed, distributedModule.userId, appIndex);
+    std::string key = MakeMapKey(bundleName, distributedModule.userId, appIndex);
     auto iter = distributedBundleMap_.find(key);
     if (isDistributed && distributedModule.userId != Constants::INVALID_USER_ID) {
         distributedBundleMap_[key] = distributedModule;
-        SaveDataToDb(bundleName, distributedModule);
+        SaveDataToDb(bundleName, distributedModule, appIndex);
     } else if (!isDistributed && iter != distributedBundleMap_.end()) {
         distributedBundleMap_.erase(key);
-        DeleteDataInDb(bundleName, distributedModule.userId);
+        DeleteDataInDb(key);
     }
 }
 
@@ -177,7 +188,7 @@ void FormDistributedMgr::AlterTableAddColumn()
     }
 }
 
-std::string FormDistributedMgr::GetUiModuleName(const std::string &bundleName, int32_t userId)
+std::string FormDistributedMgr::GetUiModuleName(const std::string &bundleName, int32_t userId, int32_t appIndex)
 {
     if (bundleName.empty() || userId == Constants::INVALID_USER_ID) {
         HILOG_ERROR("[%{public}s]invalid bundleName or userId,userId:%{public}d", __FUNCTION__, userId);
@@ -190,7 +201,7 @@ std::string FormDistributedMgr::GetUiModuleName(const std::string &bundleName, i
     }
 
     std::shared_lock<std::shared_mutex> lock(bundleDistributedMapMutex_);
-    auto iter = distributedBundleMap_.find(bundleName + std::to_string(userId));
+    auto iter = distributedBundleMap_.find(MakeMapKey(bundleName, userId, appIndex));
     return iter != distributedBundleMap_.end() ? iter->second.uiModule : "";
 }
 
@@ -228,26 +239,27 @@ void FormDistributedMgr::LoadDataFromDb()
     HILOG_INFO("init distributed data size:%{public}zu", distributedBundleMap_.size());
 }
 
-void FormDistributedMgr::SaveDataToDb(const std::string &bundleName, const DistributedModule &distributedModule)
+void FormDistributedMgr::SaveDataToDb(const std::string &bundleName, const DistributedModule &distributedModule,
+    int32_t appIndex)
 {
     NativeRdb::ValuesBucket valuesBucket;
-    valuesBucket.PutString(KEY, bundleName + std::to_string(distributedModule.userId));
+    valuesBucket.PutString(KEY, MakeMapKey(bundleName, distributedModule.userId, appIndex));
     valuesBucket.PutInt(USERID, distributedModule.userId);
     valuesBucket.PutString(ENTRYMODULE, distributedModule.entryModule);
     valuesBucket.PutString(UIMODULE, distributedModule.uiModule);
     valuesBucket.PutString(VALUE, distributedModule.extraValue);
     int64_t rowId;
     bool ret = FormRdbDataMgr::GetInstance().InsertData(DISTRIBUTED_FORM_BUNDLE_TABLE, valuesBucket, rowId);
-    HILOG_INFO("insert data ret:%{public}d,bundleName:%{public}s,userId:%{public}d",
-        ret, bundleName.c_str(), distributedModule.userId);
+    HILOG_INFO("insert data ret:%{public}d,bundleName:%{public}s,userId:%{public}d,appIndex:%{public}d",
+        ret, bundleName.c_str(), distributedModule.userId, appIndex);
 }
 
-void FormDistributedMgr::DeleteDataInDb(const std::string &bundleName, int32_t userId)
+void FormDistributedMgr::DeleteDataInDb(const std::string &key)
 {
     NativeRdb::AbsRdbPredicates absRdbPredicates(DISTRIBUTED_FORM_BUNDLE_TABLE);
-    absRdbPredicates.EqualTo(KEY, bundleName + std::to_string(userId));
+    absRdbPredicates.EqualTo(KEY, key);
     bool ret = FormRdbDataMgr::GetInstance().DeleteData(absRdbPredicates);
-    HILOG_INFO("delete data ret:%{public}d,bundleName:%{public}s,userId:%{public}d", ret, bundleName.c_str(), userId);
+    HILOG_INFO("delete data ret:%{public}d,key:%{public}s", ret, key.c_str());
 }
 }  // namespace AppExecFwk
 }  // namespace OHOS

@@ -20,6 +20,7 @@
 #include <string>
 #include <thread>
 
+#include "bundle_constants.h"
 #include "form_constants.h"
 #include "form_mgr_errors.h"
 #define private public
@@ -27,6 +28,7 @@
 #include "data_center/form_data_mgr.h"
 #include "common/event/form_event_util.h"
 #include "common/timer_mgr/form_timer_mgr.h"
+#include "common/util/form_trust_mgr.h"
 #undef private
 #include "fms_log_wrapper.h"
 #include "ipc_types.h"
@@ -508,6 +510,81 @@ HWTEST_F(FmsFormEventUtilTest, FormEventUtil_079, TestSize.Level1)
     EXPECT_EQ(formRecord.updateAtTimes[1][0], 18);
     EXPECT_EQ(formRecord.updateAtTimes[1][1], 30);
     GTEST_LOG_(INFO) << "FormEventUtil_079 end";
+}
+
+/**
+ * @tc.name: FormEventUtil_080
+ * @tc.desc: Test HandleBundleFormInfoRemoved with default appIndex, bundle-level state is reset.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FmsFormEventUtilTest, FormEventUtil_080, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "FormEventUtil_080 start";
+    std::string bundleName = FORM_HOST_BUNDLE_NAME + ".removed080";
+    // UNTRUST_THRESHOLD is 3: 5 marks exceed it, IsTrust becomes false
+    for (int i = 0; i < 5; ++i) {
+        FormTrustMgr::GetInstance().MarkTrustFlag(bundleName, false);
+    }
+    EXPECT_FALSE(FormTrustMgr::GetInstance().IsTrust(bundleName));
+    FormDataMgr::GetInstance().UpdateFormCloudUpdateDuration(bundleName, 30);
+    EXPECT_TRUE(FormDataMgr::GetInstance().HasFormCloudUpdateDuration(bundleName));
+
+    FormEventUtil::HandleBundleFormInfoRemoved(bundleName, 100);
+    EXPECT_TRUE(FormTrustMgr::GetInstance().IsTrust(bundleName));
+    EXPECT_FALSE(FormDataMgr::GetInstance().HasFormCloudUpdateDuration(bundleName));
+    EXPECT_EQ(0, FormDataMgr::GetInstance().GetFormCloudUpdateDuration(bundleName));
+    GTEST_LOG_(INFO) << "FormEventUtil_080 end";
+}
+
+/**
+ * @tc.name: FormEventUtil_081
+ * @tc.desc: Test HandleBundleFormInfoRemoved with secondary appIndex, bundle-level state is kept.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FmsFormEventUtilTest, FormEventUtil_081, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "FormEventUtil_081 start";
+    std::string bundleName = FORM_HOST_BUNDLE_NAME + ".removed081";
+    for (int i = 0; i < 5; ++i) {
+        FormTrustMgr::GetInstance().MarkTrustFlag(bundleName, false);
+    }
+    EXPECT_FALSE(FormTrustMgr::GetInstance().IsTrust(bundleName));
+    FormDataMgr::GetInstance().UpdateFormCloudUpdateDuration(bundleName, 30);
+    EXPECT_TRUE(FormDataMgr::GetInstance().HasFormCloudUpdateDuration(bundleName));
+
+    // Secondary instance removal keeps trust flag and duration for the main app
+    FormEventUtil::HandleBundleFormInfoRemoved(bundleName, 100, Constants::MAIN_APP_INDEX + 1);
+    EXPECT_FALSE(FormTrustMgr::GetInstance().IsTrust(bundleName));
+    EXPECT_TRUE(FormDataMgr::GetInstance().HasFormCloudUpdateDuration(bundleName));
+    EXPECT_EQ(30, FormDataMgr::GetInstance().GetFormCloudUpdateDuration(bundleName));
+
+    // Cleanup: main instance removal resets bundle-level state
+    FormEventUtil::HandleBundleFormInfoRemoved(bundleName, 100, Constants::MAIN_APP_INDEX);
+    EXPECT_TRUE(FormTrustMgr::GetInstance().IsTrust(bundleName));
+    EXPECT_FALSE(FormDataMgr::GetInstance().HasFormCloudUpdateDuration(bundleName));
+    GTEST_LOG_(INFO) << "FormEventUtil_081 end";
+}
+
+/**
+ * @tc.name: FormEventUtil_082
+ * @tc.desc: Test HandleBundleFormInfoRemoved with explicit main appIndex, same as default.
+ * @tc.type: FUNC
+ */
+HWTEST_F(FmsFormEventUtilTest, FormEventUtil_082, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "FormEventUtil_082 start";
+    std::string bundleName = FORM_HOST_BUNDLE_NAME + ".removed082";
+    for (int i = 0; i < 5; ++i) {
+        FormTrustMgr::GetInstance().MarkTrustFlag(bundleName, false);
+    }
+    EXPECT_FALSE(FormTrustMgr::GetInstance().IsTrust(bundleName));
+    FormDataMgr::GetInstance().UpdateFormCloudUpdateDuration(bundleName, 60);
+    EXPECT_TRUE(FormDataMgr::GetInstance().HasFormCloudUpdateDuration(bundleName));
+
+    FormEventUtil::HandleBundleFormInfoRemoved(bundleName, 100, Constants::MAIN_APP_INDEX);
+    EXPECT_TRUE(FormTrustMgr::GetInstance().IsTrust(bundleName));
+    EXPECT_FALSE(FormDataMgr::GetInstance().HasFormCloudUpdateDuration(bundleName));
+    GTEST_LOG_(INFO) << "FormEventUtil_082 end";
 }
 
 }

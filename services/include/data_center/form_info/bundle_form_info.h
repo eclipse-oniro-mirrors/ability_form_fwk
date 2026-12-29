@@ -29,19 +29,20 @@
 
 namespace OHOS {
 namespace AppExecFwk {
+using FormInfoByAppIndex = std::pair<int32_t, std::vector<FormInfo>>;
 class BundleFormInfo {
 public:
     explicit BundleFormInfo(const std::string &bundleName);
 
     ErrCode InitFromJson(const std::string &formInfoStoragesJson);
 
-    ErrCode UpdateStaticFormInfos(std::vector<FormInfo> &formInfos, int32_t userId);
+    ErrCode UpdateStaticFormInfos(FormInfoByAppIndex &formInfos, int32_t userId);
 
     // Memory merge only: the caller commits all bundles of the batch in one RDB transaction.
-    ErrCode UpdateStaticFormInfosBatch(std::vector<FormInfo> &formInfos, int32_t userId,
+    ErrCode UpdateStaticFormInfosBatch(FormInfoByAppIndex &formInfos, int32_t userId,
         std::string &formInfoStoragesJson, bool &needRemoveStorage);
 
-    ErrCode Remove(int32_t userId);
+    ErrCode Remove(int32_t userId, int32_t appIndex = 0);
 
     ErrCode AddDynamicFormInfo(const FormInfo &formInfo, int32_t userId);
 
@@ -55,7 +56,7 @@ public:
 
     ErrCode GetAllTemplateFormsInfo(std::vector<FormInfo> &formInfos, int32_t userId);
 
-    uint32_t GetVersionCode(int32_t userId);
+    uint32_t GetVersionCode(int32_t userId, int32_t appIndex = 0);
 
     ErrCode GetFormsInfoByModule(const std::string &moduleName, std::vector<FormInfo> &formInfos,
         int32_t userId);
@@ -68,10 +69,12 @@ public:
 
     void UpdateFormShowConfigs(const std::vector<FormCustomConfig> &configs);
 
+    void SetDifferentPackage(bool diffPackage);
+    int32_t GetCurrentAppIndex();
 private:
     ErrCode UpdateFormInfoStorageLocked();
 
-    ErrCode MergeStaticFormInfosLocked(std::vector<FormInfo> &formInfos, int32_t userId);
+    ErrCode MergeStaticFormInfosLocked(FormInfoByAppIndex &formInfos, int32_t userId);
 
     void HandleFormInfosMaxLimit(std::vector<FormInfo> &inFormInfos,
         std::vector<FormInfo> &outFormInfos, const std::vector<FormDBInfo> &formDBInfos);
@@ -79,13 +82,14 @@ private:
     void GetAllUsedFormName(const std::vector<FormDBInfo> &formDBInfos,
         const std::vector<FormInfo> &formInfos, std::set<std::string> &formDBNames);
 
-    void ClearDistributedFormInfos(int32_t userId);
+    void ClearDistributedFormInfos(int32_t userId, int32_t appIndex = 0);
 
     bool IsFormInfoMatched(const FormInfo &formInfo, const FormCustomConfig &config) const;
     void UpdateFormShowConfigInCustomizeDatas(FormInfo &formInfo, bool isShow);
     bool ApplyConfigToStorages(const FormCustomConfig &config);
 
     std::string bundleName_ {};
+    bool isDifferentPackage_ = false;
     mutable std::shared_timed_mutex formInfosMutex_ {};
     std::vector<AAFwk::FormInfoStorage> formInfoStorages_ {};
 };

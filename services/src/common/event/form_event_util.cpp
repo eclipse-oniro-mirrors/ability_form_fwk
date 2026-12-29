@@ -117,7 +117,8 @@ void FormEventUtil::HandleProviderUpdated(const std::string &bundleName, const i
     }
     std::vector<int64_t> removedForms;
     std::vector<FormRecord> updatedForms;
-    bool isBundleDistributed = FormDistributedMgr::GetInstance().IsBundleDistributed(bundleInfo.name, userId);
+    bool isBundleDistributed = FormDistributedMgr::GetInstance().IsBundleDistributed(bundleInfo.name, userId,
+        bundleInfo.appIndex);
     for (FormRecord& formRecord : formInfos) {
         int64_t formId = formRecord.formId;
         HILOG_INFO("bundle update,formName:%{public}s,moduleName:%{public}s,isDistributedForm:%{public}d,"
@@ -184,11 +185,16 @@ void FormEventUtil::HandleOnUnlock(int32_t userId)
     FormRenderMgr::GetInstance().OnUnlock(userId);
 }
 
-void FormEventUtil::HandleBundleFormInfoRemoved(const std::string &bundleName, int32_t userId)
+void FormEventUtil::HandleBundleFormInfoRemoved(const std::string &bundleName, int32_t userId, int32_t appIndex)
 {
-    FormTrustMgr::GetInstance().MarkTrustFlag(bundleName, true);
-    FormInfoMgr::GetInstance().Remove(bundleName, userId);
-    FormDataMgr::GetInstance().RemoveFormCloudUpdateDuration(bundleName);
+    // Trust flag and cloud update duration are bundle-level: only reset them when the
+    // main instance is removed; a dual-mode secondary removal keeps them for the main app.
+    if (appIndex == Constants::MAIN_APP_INDEX) {
+        FormTrustMgr::GetInstance().MarkTrustFlag(bundleName, true);
+        FormDataMgr::GetInstance().RemoveFormCloudUpdateDuration(bundleName);
+    }
+    // Static form config is stored per (userId, appIndex); remove only the given instance.
+    FormInfoMgr::GetInstance().Remove(bundleName, userId, appIndex);
 }
 
 void FormEventUtil::HandleProviderRemoved(const std::string &bundleName, const int32_t userId,
@@ -285,8 +291,8 @@ bool FormEventUtil::ProviderFormUpdated(const int64_t formId, FormRecord &formRe
         return false;
     }
 
-    bool isBundleDistributed =
-        FormDistributedMgr::GetInstance().IsBundleDistributed(bundleInfo.name, formRecord.providerUserId);
+    bool isBundleDistributed = FormDistributedMgr::GetInstance().IsBundleDistributed(bundleInfo.name,
+        formRecord.providerUserId, bundleInfo.appIndex);
     HILOG_INFO("bundleName:%{public}s,isBundleDistributed:%{public}d,formId:%{public}" PRId64,
         bundleInfo.name.c_str(), isBundleDistributed, formId);
     if (formRecord.isDistributedForm != isBundleDistributed) {
@@ -294,8 +300,8 @@ bool FormEventUtil::ProviderFormUpdated(const int64_t formId, FormRecord &formRe
         if (!isBundleDistributed || bundleInfo.hapModuleInfos.size() > NORMAL_BUNDLE_MODULE_LENGTH) {
             // whole package install finished
             formRecord.isDistributedForm = isBundleDistributed;
-            formRecord.uiModule =
-                FormDistributedMgr::GetInstance().GetUiModuleName(bundleInfo.name, formRecord.providerUserId);
+            formRecord.uiModule = FormDistributedMgr::GetInstance().GetUiModuleName(bundleInfo.name,
+                formRecord.providerUserId, bundleInfo.appIndex);
             HILOG_INFO("form pack format change,uiModule:%{public}s", formRecord.uiModule.c_str());
         }
     }
