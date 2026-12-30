@@ -25,6 +25,7 @@
 #include "form_constants.h"
 #include "message_parcel.h"
 #include "string_ex.h"
+#include "common/util/json_util_form.h"
 
 #include <sys/mman.h>
 #include "ashmem.h"
@@ -97,7 +98,12 @@ FormProviderData::FormProviderData(std::string jsonDataString, bool isUsedInFRS)
  */
 void FormProviderData::UpdateData(nlohmann::json &jsonData)
 {
+    if (!jsonData.is_object()) {
+        HILOG_ERROR("jsonData not object");
+        return;
+    }
     jsonFormProviderData_ = jsonData;
+    ParseImagesData();
 }
 /**
  * @brief Obtains the form data stored in this {@code FormProviderData} object.
@@ -235,7 +241,11 @@ void FormProviderData::SetDataString(std::string &jsonDataString)
     if (jsonDataString.empty()) {
         jsonDataString = JSON_EMPTY_STRING;
     }
-    nlohmann::json jsonObject = nlohmann::json::parse(jsonDataString, nullptr, false);
+    if (jsonDataString.size() > MAX_BUFFER_SIZE) {
+        HILOG_ERROR("jsonDataString too large: %{public}zu", jsonDataString.size());
+        return;
+    }
+    nlohmann::json jsonObject = SafeJsonParse(jsonDataString, false);
     if (jsonObject.is_discarded()) {
         HILOG_ERROR("fail parse jsonDataString: %{private}s.", jsonDataString.c_str());
         return;
@@ -316,6 +326,9 @@ void FormProviderData::SetImageDataMap(std::map<std::string, std::pair<sptr<Form
 bool FormProviderData::ReadFromParcel(Parcel &parcel)
 {
     int32_t formDataLength = parcel.ReadInt32();
+    if (formDataLength <= 0) {
+        return false;
+    }
     HILOG_DEBUG("ReadFromParcel data length is %{public}d ", formDataLength);
     std::string jsonDataString;
     if (formDataLength > BIG_DATA) {
@@ -330,8 +343,8 @@ bool FormProviderData::ReadFromParcel(Parcel &parcel)
     } else {
         jsonDataString = Str16ToStr8(parcel.ReadString16());
     }
-    nlohmann::json jsonObject = nlohmann::json::parse(jsonDataString, nullptr, false);
-    if (jsonObject.is_discarded()) {
+    nlohmann::json jsonObject = SafeJsonParse(jsonDataString, false);
+    if (jsonObject.is_discarded() || !jsonObject.is_object()) {
         HILOG_ERROR("fail parse jsonDataString: %{private}s.", jsonDataString.c_str());
         return false;
     }
