@@ -1,4 +1,3 @@
-
 /*
  * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -105,7 +104,6 @@ public:
         }
     }
 
-
 private:
     ShareFormTask task_;
     void InvokeWith(const int32_t result);
@@ -131,7 +129,6 @@ public:
     void ProcessFormUninstall(const int64_t formId);
 
     bool IsStrictEqual(napi_value callback);
-
 
 private:
     napi_ref callbackRef_ = nullptr;
@@ -259,7 +256,6 @@ void FormUninstallCallbackClient::InvokeWith(const int64_t formId)
         napi_call_function(env, nullptr, myCallback, ARGS_ONE, &callbackValues, &callResult);
     }
 }
-
 
 std::map<napi_ref, std::shared_ptr<FormUninstallCallbackClient>> g_formUninstallCallbackMap {};
 std::mutex g_formUninstallCallbackMapMutex;
@@ -2820,12 +2816,12 @@ private:
             NapiFormUtil::ThrowByExternalErrorCode(env, ERR_FORM_EXTERNAL_NOT_SYSTEM_APP);
             return CreateJsUndefined(env);
         }
- 
+
         if (argc != ARGS_ONE) {
             HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
             return NapiFormUtil::ArgcGuardFail(env, argc, "1");
         }
- 
+
         int32_t formLocation = INVALID_FORM_LOCATION;
         if (napi_get_value_int32(env, argv[PARAM0], &formLocation) == napi_ok) {
             if (formLocation < static_cast<int32_t>(Constants::FormLocation::OTHER) ||
@@ -2840,7 +2836,7 @@ private:
             return CreateJsUndefined(env);
         }
         HILOG_INFO("[%{public}s]formLocation:%{public}s", __FUNCTION__, std::to_string(formLocation).c_str());
- 
+
         auto formIdList = std::make_shared<std::vector<std::string>>();
         return NapiEntryFlow::AsyncWorker(kGetFormIdsByFormLocationSpec, env, nullptr,
             [formLocation, formIds = formIdList]() {

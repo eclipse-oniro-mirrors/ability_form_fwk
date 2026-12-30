@@ -709,7 +709,6 @@ void FormRouterProxyCallbackClient::InvokeWith(const Want &want)
     }
 }
 
-
 void EtsFormRouterProxyMgr::AddFormRouterProxyCallback(ani_env *env, ani_object callback,
     const std::vector<int64_t> &formIds)
 {
@@ -1061,7 +1060,6 @@ void EtsFormRouterProxyMgr::GetFormRectPromiseCallback(ani_env *env, ani_object 
     CallBackReturn(*item, dataParam, ret);
 }
 
-
 ErrCode EtsFormRouterProxyMgr::GetLiveFormStatus(std::unordered_map<std::string, std::string> &liveFormStatusMap)
 {
     HILOG_INFO("GetLiveFormStatus Call");
@@ -1165,7 +1163,6 @@ ErrCode EtsFormRouterProxyMgr::RequestOverflow(const int64_t formId, const AppEx
     delete dataParam;
     return result ? ERR_OK : ERR_APPEXECFWK_FORM_COMMON_CODE;
 }
-
 
 void EtsFormRouterProxyMgr::RequestOverflowInner(LiveFormInterfaceParam* dataParam)
 {
@@ -1730,7 +1727,6 @@ public:
         want_ = want;
     }
 
-
 private:
     Want want_;
     AcquireFormStateTask task_;
@@ -1761,7 +1757,6 @@ public:
             HILOG_ERROR("post shareForm callback failed");
         }
     }
-
 
 private:
     ShareFormTask task_;
@@ -3149,10 +3144,8 @@ void FormUninstallCallback::InvokeWith(const int64_t formId)
     HILOG_DEBUG("[%{public}s]End", __FUNCTION__);
 }
 
-
 std::list<std::shared_ptr<FormUninstallCallback>> g_formUninstallCallbackList {};
 std::mutex g_formUninstallCallbackListMutex;
-
 
 void OnFormUninstallCallback(const std::vector<int64_t> &formIds)
 {
@@ -3410,14 +3403,14 @@ ani_array CreateFormsIdArrayFromVec(ani_env *env, const std::vector<std::string>
         HILOG_ERROR("formIds getUndefined failed,status:%{public}d", status);
         return nullptr;
     }
- 
+
     ani_array arrayObj = nullptr;
     status = env->Array_New(formIds.size(), undefinedRef, &arrayObj);
     if (status != ANI_OK) {
         HILOG_ERROR("formIds ani_array create failed,status:%{public}d", status);
         return nullptr;
     }
- 
+
     ani_size index = 0;
     for (const auto &formId : formIds) {
         ani_string formIdAniStr{};
@@ -3425,7 +3418,7 @@ ani_array CreateFormsIdArrayFromVec(ani_env *env, const std::vector<std::string>
             HILOG_ERROR("formId std::string to ani_string failed");
             return nullptr;
         }
- 
+
         ani_status status = env->Array_Set(arrayObj, index, formIdAniStr);
         if (status != ANI_OK) {
             HILOG_ERROR("formId ani_string set failed,status:%{public}d", status);
@@ -3433,10 +3426,10 @@ ani_array CreateFormsIdArrayFromVec(ani_env *env, const std::vector<std::string>
         }
         index++;
     }
- 
+
     return arrayObj;
 }
- 
+
 bool ParseFormLocation(ani_env *env, ani_object location, ani_object asyncCallback,
     ani_int &locationValue, const char *funcName)
 {
