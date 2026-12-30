@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025 Huawei Device Co., Ltd.
+ * Copyright (c) 2025-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -18,9 +18,6 @@
 
 #include <string>
 #include <vector>
-#include <cinttypes>
-#include <regex>
-#include <climits>
 #include "ani.h"
 #include "ani_common_want.h"
 #include "form_errors.h"
@@ -70,9 +67,9 @@ ani_object NewRecordClass(ani_env *env);
 // ============================================================================
 
 bool SetPropertyStringByName(ani_env* env, ani_object object, const char *name, std::string string);
-void SetPropertyBoolByName(ani_env *env, ani_object object, const char *name, bool value);
-void SetPropertyBoolByNameValue(ani_env *env, ani_object object, const char *name, bool value);
-void SetPropertyDoubleByName(ani_env *env, ani_object object, const char *name, double value);
+bool SetPropertyBoolByName(ani_env *env, ani_object object, const char *name, bool value);
+bool SetPropertyBoolByNameValue(ani_env *env, ani_object object, const char *name, bool value);
+bool SetPropertyDoubleByName(ani_env *env, ani_object object, const char *name, double value);
 bool SetPropertyIntByName(ani_env *env, ani_object object, const char *name, int32_t value);
 void SetPropertyByName(ani_env *env, ani_object object, const char *name, ani_object value);
 void SetRecordKeyValue(ani_env *env, ani_object &recordObject, std::string &key, ani_object &value);
@@ -102,6 +99,8 @@ bool ParseProviderFilter(ani_env *env, ani_object aniProviderFilter, AppExecFwk:
 
 ani_object CreateFormInstances(ani_env *env, const std::vector<AppExecFwk::FormInstance> &formInstances);
 ani_object CreateFormInstance(ani_env *env, const AppExecFwk::FormInstance &formInstance);
+
+
 ani_object CreateRunningFormInfos(ani_env *env, const std::vector<AppExecFwk::RunningFormInfo> &runningFormInfos);
 ani_object CreateRunningFormInfo(ani_env *env, const AppExecFwk::RunningFormInfo &runningFormInfo);
 ani_object CreateFormInfoAniArrayFromVec(ani_env *env, const std::vector<AppExecFwk::FormInfo> &formInfos);
@@ -123,6 +122,7 @@ bool Callback(ani_env *env, ani_object call, ani_object result, const char *name
 bool InvokeAsyncCallback(ani_env *env, ani_object obj, ani_object error, ani_object arg);
 bool InvokeCallback(ani_env *env, ani_object obj, ani_object arg);
 void InvokeAsyncWithBusinessError(ani_env *env, ani_object obj, int32_t internalErrorCode, ani_object arg);
+int32_t DispatchSyncCallbackResult(ani_env *env, ani_object callback, int32_t ret, ani_object payload);
 
 // ============================================================================
 // Validation and Check Functions

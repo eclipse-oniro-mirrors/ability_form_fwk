@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025 Huawei Device Co., Ltd.
+ * Copyright (c) 2025-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -27,6 +27,8 @@
 #include "form_mgr.h"
 #include "js_form_state_observer_stub.h"
 #include "running_form_info.h"
+#include "form_async_callback.h"
+#include "ani_env_adapter.h"
 
 namespace OHOS {
 namespace AbilityRuntime {
@@ -67,36 +69,26 @@ private:
     ani_env* env_ = nullptr;
 };
 
-class EtsFormAddCallbackClient : public std::enable_shared_from_this<EtsFormAddCallbackClient> {
+class EtsFormAddCallbackClient : public AppExecFwk::FormCallbackClient<AniEnvAdapter> {
 public:
-    EtsFormAddCallbackClient(ani_env* env, ani_ref callbackRef);
-
+    EtsFormAddCallbackClient(AniEnvAdapter adapter, ani_ref callbackRef);
     ~EtsFormAddCallbackClient();
-
     void ProcessFormAdd(const std::string &bundleName, const AppExecFwk::RunningFormInfo &runningFormInfo);
-
     bool IsStrictEqual(ani_object callback);
-
 private:
-    std::shared_ptr<AppExecFwk::EventHandler> handler_ = nullptr;
     ani_ref callbackRef_ = nullptr;
-    ani_env* env_ = nullptr;
+    void InvokeWith(const AppExecFwk::RunningFormInfo &runningFormInfo);
 };
 
-class EtsFormRemoveCallbackClient : public std::enable_shared_from_this<EtsFormRemoveCallbackClient> {
+class EtsFormRemoveCallbackClient : public AppExecFwk::FormCallbackClient<AniEnvAdapter> {
 public:
-    EtsFormRemoveCallbackClient(ani_env* env, ani_ref callbackRef);
-
+    EtsFormRemoveCallbackClient(AniEnvAdapter adapter, ani_ref callbackRef);
     ~EtsFormRemoveCallbackClient();
-
     void ProcessFormRemove(const std::string &bundleName, const AppExecFwk::RunningFormInfo &runningFormInfo);
-
     bool IsStrictEqual(ani_object callback);
-
 private:
-    std::shared_ptr<AppExecFwk::EventHandler> handler_ = nullptr;
     ani_ref callbackRef_ = nullptr;
-    ani_env* env_ = nullptr;
+    void InvokeWith(const AppExecFwk::RunningFormInfo &runningFormInfo);
 };
 
 class EtsFormStateObserver : public JsFormStateObserverStub {

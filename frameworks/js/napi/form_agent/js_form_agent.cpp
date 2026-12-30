@@ -15,7 +15,6 @@
 
 #include "js_form_agent.h"
 
-#include <cinttypes>
 #include <vector>
 
 #include "fms_log_wrapper.h"
@@ -27,10 +26,10 @@
 #include "js_runtime_utils.h"
 #include "napi_common_util.h"
 #include "napi_common_want.h"
+#include "napi_entry_hook.h"
 #include "napi_form_util.h"
 #include "napi/native_api.h"
 #include "napi/native_node_api.h"
-#include "runtime.h"
 #include "form_cross_device_request.h"
 #include "form_cross_device_publish_callback_stub.h"
 #include "peer_form_service_info.h"
@@ -71,21 +70,8 @@ bool UnwrapFormBindingData(napi_env env, napi_value value, std::string &out)
         return ConvertFromJsValue(env, dataValue, out);
     }
     if (dataType == napi_object) {
-        napi_value globalValue = nullptr;
-        napi_get_global(env, &globalValue);
-        napi_value jsonValue = nullptr;
-        napi_get_named_property(env, globalValue, "JSON", &jsonValue);
-        napi_value stringifyValue = nullptr;
-        napi_get_named_property(env, jsonValue, "stringify", &stringifyValue);
-        if (stringifyValue == nullptr) {
-            HILOG_ERROR("stringifyValue is nullptr");
-            return false;
-        }
-        napi_value funcArgv[1] = { dataValue };
-        napi_value transValue = nullptr;
-        napi_call_function(env, jsonValue, stringifyValue, 1, funcArgv, &transValue);
+        napi_value transValue = NapiFormUtil::StringifyJsObject(env, dataValue);
         if (transValue == nullptr) {
-            HILOG_ERROR("transValue is nullptr");
             return false;
         }
         return ConvertFromJsValue(env, transValue, out);
@@ -167,6 +153,11 @@ napi_value JsFormAgent::RequestPublishForm(napi_env env, napi_callback_info info
     GET_CB_INFO_AND_CALL(env, info, JsFormAgent, OnRequestPublishForm);
 }
 
+static constexpr AppExecFwk::MethodSpec kRequestPublishFormSpec = {
+    "JsFormAgent::OnRequestPublishForm",
+    AppExecFwk::EntryPolicy::ASYNC_WORKER
+};
+
 napi_value JsFormAgent::OnRequestPublishForm(napi_env env, size_t argc, napi_value* argv)
 {
     FormHistogramUtils::ReportHistogramBoolean("Form.Agent.requestPublishForm", HISTOGRAM_BOOLEAN_SAMPLE);
@@ -194,34 +185,28 @@ napi_value JsFormAgent::OnRequestPublishForm(napi_env env, size_t argc, napi_val
     }
 
     convertArgc++;
-    auto apiResult = std::make_shared<int32_t>();
     auto formId = std::make_shared<int64_t>();
-    NapiAsyncTask::ExecuteCallback execute = [asyncCallbackInfo, cardId = formId, ret = apiResult]() {
-        asyncCallbackInfo->want.SetParam(IS_FORM_AGENT, true);
-        *ret = FormMgr::GetInstance().RequestPublishForm(asyncCallbackInfo->want, false,
-            asyncCallbackInfo->formProviderData, *cardId, asyncCallbackInfo->formDataProxies);
-        if (*ret != ERR_OK) {
-            HILOG_ERROR("fail RequestPublishForm startAbility");
-            return;
-        }
-        *ret = FormMgr::GetInstance().AcquireAddFormResult(*cardId);
-    };
-
-    NapiAsyncTask::CompleteCallback complete =
-        [formId, ret = apiResult](napi_env env, NapiAsyncTask &task, int32_t status) {
-        if (*ret == ERR_OK) {
-            HILOG_INFO("Sucess");
-            task.ResolveWithNoError(env, CreateJsValue(env, std::to_string(*formId)));
-        } else {
-            HILOG_ERROR("fail");
-            task.Reject(env, NapiFormUtil::CreateErrorByInternalErrorCode(env, *ret));
-        }
-    };
     napi_value lastParam = (argc <= convertArgc) ? nullptr : argv[convertArgc];
-    napi_value result = nullptr;
-    NapiAsyncTask::ScheduleWithDefaultQos("JsFormAgent::OnRequestPublishForm",
-        env, CreateAsyncTaskWithLastParam(env, lastParam, std::move(execute), std::move(complete), &result));
-    return result;
+    return NapiEntryFlow::AsyncWorker(kRequestPublishFormSpec, env, lastParam,
+        [asyncCallbackInfo, cardId = formId]() {
+            asyncCallbackInfo->want.SetParam(IS_FORM_AGENT, true);
+            auto ret = FormMgr::GetInstance().RequestPublishForm(asyncCallbackInfo->want, false,
+                asyncCallbackInfo->formProviderData, *cardId, asyncCallbackInfo->formDataProxies);
+            if (ret != ERR_OK) {
+                HILOG_ERROR("fail RequestPublishForm startAbility");
+                return ret;
+            }
+            ret = FormMgr::GetInstance().AcquireAddFormResult(*cardId);
+            if (ret == ERR_OK) {
+                HILOG_INFO("Success");
+            } else {
+                HILOG_ERROR("fail");
+            }
+            return ret;
+        },
+        [formId](napi_env env) -> napi_value {
+            return CreateJsValue(env, std::to_string(*formId));
+        });
 }
 
 napi_value JsFormAgent::GetAvailableFormHostServices(napi_env env, napi_callback_info info)
@@ -312,28 +297,41 @@ napi_value JsFormAgent::RequestPublishFormCrossDevice(napi_env env, napi_callbac
     GET_CB_INFO_AND_CALL(env, info, JsFormAgent, OnRequestPublishFormCrossDevice);
 }
 
+static constexpr AppExecFwk::MethodSpec kGetAvailableFormHostServicesSpec = {
+    "JsFormAgent::OnGetAvailableFormHostServices",
+    AppExecFwk::EntryPolicy::ASYNC_WORKER
+};
+
 napi_value JsFormAgent::OnGetAvailableFormHostServices(napi_env env, size_t argc, napi_value *argv)
 {
     HILOG_INFO("[%{public}s]call", __FUNCTION__);
     if (argc > ARGS_SIZE_ZERO) {
-        HILOG_ERROR("invalid argc %{public}zu", argc);
-        NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "0");
-        return CreateJsUndefined(env);
+        HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
+        return NapiFormUtil::ArgcGuardFail(env, argc, "0");
     }
     auto services = std::make_shared<std::vector<PeerFormHostServiceInfo>>();
     auto retCode = std::make_shared<int32_t>();
     NapiAsyncTask::ExecuteCallback execute = [services, retCode]() {
         *retCode = FormMgr::GetInstance().GetAvailableFormHostServices(*services);
     };
-    NapiAsyncTask::CompleteCallback complete = [services, retCode](napi_env env, NapiAsyncTask &task, int32_t status) {
-        if (*retCode == ERR_OK) {
-            task.ResolveWithNoError(env, CreatePeerFormHostServiceInfos(env, *services));
-        } else {
-            task.Reject(env, NapiFormUtil::CreateErrorByInternalErrorCode(env, *retCode));
-        }
-    };
+    // Preserve legacy external behavior: a builder failure still resolves (no error
+    // code is changed), but pass a valid undefined value instead of a null napi_value.
+    NapiAsyncTask::CompleteCallback complete =
+        [services, retCode](napi_env env, NapiAsyncTask &task, int32_t /*status*/) {
+            if (*retCode == ERR_OK) {
+                napi_value formHostServices = CreatePeerFormHostServiceInfos(env, *services);
+                if (formHostServices == nullptr) {
+                    HILOG_ERROR("[%{public}s]CreatePeerFormHostServiceInfos failed", __FUNCTION__);
+                    task.ResolveWithNoError(env, CreateJsUndefined(env));
+                } else {
+                    task.ResolveWithNoError(env, formHostServices);
+                }
+            } else {
+                task.Reject(env, NapiFormUtil::CreateErrorByInternalErrorCode(env, *retCode));
+            }
+        };
     napi_value result = nullptr;
-    NapiAsyncTask::ScheduleWithDefaultQos("JsFormAgent::OnGetAvailableFormHostServices",
+    NapiAsyncTask::ScheduleWithDefaultQos(kGetAvailableFormHostServicesSpec.scheduleTag,
         env, CreateAsyncTaskWithLastParam(env, nullptr, std::move(execute), std::move(complete), &result));
     return result;
 }
@@ -342,8 +340,8 @@ napi_value JsFormAgent::OnRequestPublishFormCrossDevice(napi_env env, size_t arg
 {
     HILOG_INFO("[%{public}s]call", __FUNCTION__);
     if (argc < ARGS_SIZE_TWO) {
-        NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "2");
-        return CreateJsUndefined(env);
+        HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
+        return NapiFormUtil::ArgcGuardFail(env, argc, "2");
     }
     AppExecFwk::PeerFormHostServiceInfo peerServiceInfo;
     if (!ParsePeerFormHostServiceInfo(env, argv[PARAM_INDEX_ZERO], peerServiceInfo)) {
@@ -485,6 +483,11 @@ bool JsFormAgent::ParseUpdateFormCrossBundleParams(napi_env env, size_t argc, na
     return true;
 }
 
+static constexpr AppExecFwk::MethodSpec kUpdateFormCrossBundleSpec = {
+    "JsFormAgent::OnUpdateFormCrossBundle",
+    AppExecFwk::EntryPolicy::ASYNC_WORKER
+};
+
 napi_value JsFormAgent::OnUpdateFormCrossBundle(napi_env env, size_t argc, napi_value *argv)
 {
     FormHistogramUtils::ReportHistogramBoolean("Form.Agent.updateFormCrossBundle", HISTOGRAM_BOOLEAN_SAMPLE);
@@ -496,32 +499,11 @@ napi_value JsFormAgent::OnUpdateFormCrossBundle(napi_env env, size_t argc, napi_
         return CreateJsUndefined(env);
     }
 
-    auto apiResult = std::make_shared<int32_t>();
-    NapiAsyncTask::ExecuteCallback execute = [asyncCallbackInfo, ret = apiResult]() {
-        *ret = FormMgr::GetInstance().UpdateFormCrossBundle(
-            asyncCallbackInfo->formId, *asyncCallbackInfo->formBindingData);
-    };
-
-    NapiAsyncTask::CompleteCallback complete =
-        [ret = apiResult](napi_env env, NapiAsyncTask &task, int32_t /*status*/) {
-        napi_handle_scope scope = nullptr;
-        napi_open_handle_scope(env, &scope);
-        if (scope == nullptr) {
-            HILOG_ERROR("null scope");
-            return;
-        }
-        if (*ret == ERR_OK) {
-            task.ResolveWithNoError(env, CreateJsUndefined(env));
-        } else {
-            task.Reject(env, NapiFormUtil::CreateErrorByInternalErrorCode(env, *ret));
-        }
-        napi_close_handle_scope(env, scope);
-    };
-
-    napi_value result = nullptr;
-    NapiAsyncTask::ScheduleWithDefaultQos("JsFormAgent::OnUpdateFormCrossBundle",
-        env, CreateAsyncTaskWithLastParam(env, lastParam, std::move(execute), std::move(complete), &result));
-    return result;
+    return NapiEntryFlow::AsyncWorker(kUpdateFormCrossBundleSpec, env, lastParam,
+        [asyncCallbackInfo]() {
+            return FormMgr::GetInstance().UpdateFormCrossBundle(
+                asyncCallbackInfo->formId, *asyncCallbackInfo->formBindingData);
+        });
 }
 }  // namespace AbilityRuntime
 }  // namespace OHOS

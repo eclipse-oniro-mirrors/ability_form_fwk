@@ -18,6 +18,7 @@ config("form_agent_napi_test_config") {
     "${form_fwk_path}/frameworks/js/napi/form_agent",
     "${form_fwk_path}/frameworks/js/napi/form_host",
     "${form_fwk_path}/frameworks/js/napi/formUtil",
+    "${form_fwk_napi_path}/formUtilInternal",
     "${form_fwk_path}/interfaces/inner_api/include",
     "${form_fwk_path}/interfaces/kits/native/include",
     "${form_fwk_path}/services/include/common/util",
@@ -41,6 +42,9 @@ ohos_unittest("FormAgentNapiTest") {
     "${form_fwk_napi_path}:formagent",
     "${form_fwk_napi_path}:formhost",
     "${form_fwk_napi_path}:formutil_napi",
+    # FormParamValidator lives in libform_binding_common.z.so; js_form_host.cpp compiled here
+    # calls it directly, so this target needs its own dependency.
+    "${form_fwk_common_path}:form_binding_common",
     "${form_fwk_path}:fmskit_native",
     "${form_fwk_path}:form_common_info",
     "${form_fwk_path}:form_host_delegate_stub",

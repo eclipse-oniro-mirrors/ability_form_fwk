@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025 Huawei Device Co., Ltd.
+ * Copyright (c) 2025-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -13,21 +13,17 @@
  * limitations under the License.
  */
 
-#include "ani_common_want.h"
 #include "ani_form_common_util.h"
 #include "ani_form_error_util.h"
 #include "ani_form_util.h"
 #include "ets_form_state_observer.h"
-#include "ets_runtime.h"
 #include "fms_log_wrapper.h"
 #include "form_callback_interface.h"
-#include "form_host_client.h"
 #include "form_info.h"
 #include "form_instance.h"
 #include "form_instances_filter.h"
 #include "form_mgr.h"
 #include "form_mgr_errors.h"
-#include "runtime.h"
 
 namespace OHOS {
 namespace AbilityRuntime {

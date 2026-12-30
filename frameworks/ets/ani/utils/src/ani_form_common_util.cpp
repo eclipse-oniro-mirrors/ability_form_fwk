@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025 Huawei Device Co., Ltd.
+ * Copyright (c) 2025-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -13,29 +13,38 @@
  * limitations under the License.
  */
 
-#include <iostream>
 #include <cstring>
-#include <cinttypes>
-#include <regex>
-#include <charconv>
 #include <ctime>
 
 #include "ani_form_common_util.h"
+#include "form_info_fields.h"
+#include "form_instance_fields.h"
+#include "running_form_info_fields.h"
 #include "ani_enum_convert.h"
 #include "fms_log_wrapper.h"
 #include "ani_form_error_util.h"
+#include "ani_form_util_writer.h"
+#include "form_value_marshaller.h"
 #include "ipc_skeleton.h"
 #include "tokenid_kit.h"
+#include "form_param_validator.h"
+
+namespace OHOS {
+namespace AppExecFwk {
+struct AniFormInfoHooks {
+    static void HookFormInfoType(Writer &w, const FormInfo &fi, const char *key);
+    static void HookFormInfoCustomizeData(Writer &w, const FormInfo &fi, const char *key);
+    static void HookFormInfoFunInteractionParams(Writer &w, const FormInfo &fi, const char *key);
+    static void HookFormInfoSceneAnimationParams(Writer &w, const FormInfo &fi, const char *key);
+    static void HookFormInfoPreviewImages(Writer &w, const FormInfo &fi, const char *key);
+    static void HookSceneAnimationTriggerTypes(Writer &w, const FormSceneAnimationParams &p, const char *key);
+};
+} // namespace AppExecFwk
+} // namespace OHOS
 
 namespace OHOS {
 namespace AbilityRuntime {
 namespace {
-constexpr int ZERO_VALUE = 0;
-constexpr int TWO_VALUE = 2;
-constexpr int INT_64_LENGTH = 19;
-constexpr int BASE_NUMBER = 9;
-constexpr int BASE_REQUEST_CODE_NUM = 10;
-constexpr int64_t HEAD_BIT_NUM = 9000000000000000000;
 constexpr int64_t NANOSECONDS = 1000000000;
 constexpr int64_t MICROSECONDS = 1000000;
 constexpr const char *CLASSNAME_BOOL = "std.core.Boolean";
@@ -45,9 +54,6 @@ constexpr const char *CLASSNAME_ARRAY = "std.core.Array";
 constexpr const char *CLASSNAME_ERROR = "escompat.Error";
 constexpr const char *CLASSNAME_RUNNING_FORM_INFO = "@ohos.app.form.formInfo.formInfo.RunningFormInfoInner";
 constexpr const char *FORM_INFO_INNER_CLASS_NAME = "@ohos.app.form.formInfo.formInfo.formInfoInner";
-constexpr const char *ENUMNAME_VISIBILITYTYPE = "@ohos.app.form.formInfo.formInfo.VisibilityType";
-constexpr const char *ENUMNAME_FORMUSAGESTATE = "@ohos.app.form.formInfo.formInfo.FormUsageState";
-constexpr const char *ENUMNAME_FORMLOCATION = "@ohos.app.form.formInfo.formInfo.FormLocation";
 constexpr const char *ETS_FUNINTERACTIONPARAMS_NAME = "@ohos.app.form.formInfo.formInfo.FunInteractionParamsInner";
 constexpr const char *ETS_SCENEANIMATIONPARAMS_NAME = "@ohos.app.form.formInfo.formInfo.SceneAnimationParamsInner";
 constexpr const char *FORM_STATE_CLASS_NAME = "@ohos.app.form.formInfo.formInfo.FormState";
@@ -66,63 +72,6 @@ ani_class GetAniClass(ani_env *env, const char *className)
         HILOG_ERROR("FindClass failed,error code:%{public}d", status);
     }
     return cls;
-}
-
-bool CreateRunningFormInfoEnum(ani_env *env,
-    const AppExecFwk::RunningFormInfo &runningFormInfo, ani_object &infoObject)
-{
-    HILOG_DEBUG("[%{public}s]call", __FUNCTION__);
-    if (env == nullptr) {
-        HILOG_ERROR("[%{public}s]null env", __FUNCTION__);
-        return false;
-    }
-    ani_status status = ANI_ERROR;
-    ani_enum_item visibilityType {};
-    if (!AniEnumConvertUtil::EnumConvert_NativeToEts(env,
-        ENUMNAME_VISIBILITYTYPE, runningFormInfo.formVisiblity, visibilityType)) {
-        HILOG_ERROR("[%{public}s]visibilityType convert failed", __FUNCTION__);
-        return false;
-    }
-    if ((status = env->Object_SetPropertyByName_Ref(infoObject, "visibilityType", visibilityType)) != ANI_OK) {
-        HILOG_ERROR("[%{public}s]visibilityType failed status:%{public}d", __FUNCTION__, status);
-        return false;
-    }
-    ani_enum_item formUsageState {};
-    if (!AniEnumConvertUtil::EnumConvert_NativeToEts(env,
-        ENUMNAME_FORMUSAGESTATE, runningFormInfo.formUsageState, formUsageState)) {
-        HILOG_ERROR("[%{public}s]formUsageState convert failed", __FUNCTION__);
-        return false;
-    }
-    if ((status = env->Object_SetPropertyByName_Ref(infoObject, "formUsageState", formUsageState)) != ANI_OK) {
-        HILOG_ERROR("[%{public}s]formUsageState failed status:%{public}d", __FUNCTION__, status);
-        return false;
-    }
-    ani_enum_item formLocation {};
-    if (!AniEnumConvertUtil::EnumConvert_NativeToEts(env,
-        ENUMNAME_FORMLOCATION, runningFormInfo.formLocation, formLocation)) {
-        HILOG_ERROR("formLocation convert failed");
-        return false;
-    }
-    if ((status = env->Object_SetPropertyByName_Ref(infoObject, "formLocation", formLocation)) != ANI_OK) {
-        HILOG_ERROR("formLocation failed status:%{public}d", status);
-        return false;
-    }
-    return true;
-}
-
-void SetStringProperty(ani_env *env, ani_object obj, const char *propName, const std::string &value)
-{
-    if (env == nullptr) {
-        HILOG_ERROR("[%{public}s]env is nullptr", __FUNCTION__);
-        return;
-    }
-    ani_string anistr{};
-    ani_status status = env->String_NewUTF8(value.c_str(), value.size(), &anistr);
-    if (status != ANI_OK) {
-        HILOG_ERROR("[%{public}s]String_NewUTF8 failed,status:%{public}d", __FUNCTION__, status);
-        return;
-    }
-    env->Object_SetPropertyByName_Ref(obj, propName, anistr);
 }
 
 ani_object CreateInt(ani_env *env, int32_t value)
@@ -350,74 +299,6 @@ ani_array CreateTriggerTypesAniArray(ani_env *env,
     return array;
 }
 
-void SetFormInfoArrayProperties(ani_env *env, ani_object formInfoAni, const AppExecFwk::FormInfo &formInfo)
-{
-    if (env == nullptr || formInfoAni == nullptr) {
-        HILOG_ERROR("[%{public}s]invalid param", __FUNCTION__);
-        return;
-    }
-    // Set array properties
-    ani_array supportDimensionAni = CreateAniArrayIntFromStdVector(env, formInfo.supportDimensions);
-    if (supportDimensionAni != nullptr) {
-        env->Object_SetPropertyByName_Ref(formInfoAni, "supportDimensions", supportDimensionAni);
-    }
-    ani_array supportedShapesAni = CreateAniArrayIntFromStdVector(env, formInfo.supportShapes);
-    if (supportedShapesAni != nullptr) {
-        env->Object_SetPropertyByName_Ref(formInfoAni, "supportedShapes", supportedShapesAni);
-    }
-    std::vector<int32_t> formPreviewImagesIntAni(formInfo.formPreviewImages.begin(), formInfo.formPreviewImages.end());
-    ani_array formPreviewImagesAni = CreateAniArrayIntFromStdVector(env, formPreviewImagesIntAni);
-    if (formPreviewImagesAni != nullptr) {
-        env->Object_SetPropertyByName_Ref(formInfoAni, "previewImages", formPreviewImagesAni);
-    }
-    ani_object record{};
-    if (CreateFormCustomizeDataRecord(env, record, formInfo.customizeDatas)) {
-        env->Object_SetPropertyByName_Ref(formInfoAni, "customizeData", record);
-    }
-}
-
-void SetFormInfoFunInteractionParams(ani_env *env, ani_object formInfoAni,
-    const AppExecFwk::FormFunInteractionParams &funInteractionParams)
-{
-    if (env == nullptr || formInfoAni == nullptr) {
-        HILOG_ERROR("[%{public}s]invalid param", __FUNCTION__);
-        return;
-    }
-    ani_object funInteractionParamsAni = FormAniUtil::CreateAniObject(env, ETS_FUNINTERACTIONPARAMS_NAME);
-    if (funInteractionParamsAni == nullptr) {
-        HILOG_ERROR("Cannot create funInteractionParams object");
-        return;
-    }
-    SetStringProperty(env, funInteractionParamsAni, "abilityName", funInteractionParams.abilityName);
-    SetStringProperty(env, funInteractionParamsAni, "targetBundleName", funInteractionParams.targetBundleName);
-    SetStringProperty(env, funInteractionParamsAni, "subBundleName", funInteractionParams.subBundleName);
-    env->Object_SetPropertyByName_Int(funInteractionParamsAni, "keepStateDuration",
-        funInteractionParams.keepStateDuration);
-    env->Object_SetPropertyByName_Ref(formInfoAni, "funInteractionParams", funInteractionParamsAni);
-}
-
-void SetFormInfoSceneAnimationParams(ani_env *env, ani_object formInfoAni,
-    const AppExecFwk::FormSceneAnimationParams &formSceneAnimationParams)
-{
-    if (env == nullptr || formInfoAni == nullptr) {
-        HILOG_ERROR("[%{public}s]invalid param", __FUNCTION__);
-        return;
-    }
-    ani_object sceneAnimationParamsAni = FormAniUtil::CreateAniObject(env, ETS_SCENEANIMATIONPARAMS_NAME);
-    if (sceneAnimationParamsAni == nullptr) {
-        HILOG_ERROR("Cannot create sceneAnimationParams object");
-        return;
-    }
-    SetStringProperty(env, sceneAnimationParamsAni, "abilityName", formSceneAnimationParams.abilityName);
-    SetStringProperty(env, sceneAnimationParamsAni, "disabledDesktopBehaviors",
-        formSceneAnimationParams.disabledDesktopBehaviors);
-    ani_array triggerTypesAni = CreateTriggerTypesAniArray(env, formSceneAnimationParams.triggerTypes);
-    if (triggerTypesAni != nullptr) {
-        env->Object_SetPropertyByName_Ref(sceneAnimationParamsAni, "triggerTypes", triggerTypesAni);
-    }
-    env->Object_SetPropertyByName_Ref(formInfoAni, "sceneAnimationParams", sceneAnimationParamsAni);
-}
-
 ani_object WrapBusinessError(ani_env *env, const std::string &msg)
 {
     if (env == nullptr) {
@@ -497,13 +378,92 @@ ani_object CreateBusinessError(ani_env *env, ani_int code, const std::string& ms
     return obj;
 }
 
-int ConvertStringToInt(const std::string &strInfo)
-{
-    return static_cast<int>(strtoll(strInfo.c_str(), nullptr, BASE_REQUEST_CODE_NUM));
-}
 } // anonymous namespace
 
 namespace FormAniUtil {
+
+AniFormUtilWriter::AniFormUtilWriter(ani_env *env, ani_object target)
+    : env_(env), target_(target) {}
+
+WriterSide AniFormUtilWriter::Side() const
+{
+    return WriterSide::ANI;
+}
+
+void AniFormUtilWriter::SetString(const char *key, const std::string &value)
+{
+    if (!SetPropertyStringByName(env_, target_, key, value)) {
+        HILOG_ERROR("SetString failed for key %{public}s", key);
+        ok_ = false;
+    }
+}
+
+void AniFormUtilWriter::SetInt32(const char *key, int32_t value)
+{
+    if (!SetPropertyIntByName(env_, target_, key, value)) {
+        HILOG_ERROR("SetInt32 failed for key %{public}s", key);
+        ok_ = false;
+    }
+}
+
+void AniFormUtilWriter::SetDouble(const char *key, double value)
+{
+    if (!SetPropertyDoubleByName(env_, target_, key, value)) {
+        HILOG_ERROR("SetDouble failed for key %{public}s", key);
+        ok_ = false;
+    }
+}
+
+void AniFormUtilWriter::SetBool(const char *key, bool value)
+{
+    if (!SetPropertyBoolByNameValue(env_, target_, key, value)) {
+        HILOG_ERROR("SetBool failed for key %{public}s", key);
+        ok_ = false;
+    }
+}
+
+void AniFormUtilWriter::SetBoolBoxed(const char *key, bool value)
+{
+    if (!SetPropertyBoolByName(env_, target_, key, value)) {
+        HILOG_ERROR("SetBoolBoxed failed for key %{public}s", key);
+        ok_ = false;
+    }
+}
+
+void AniFormUtilWriter::SetArrayInt32(const char *key, const std::vector<int32_t> &value)
+{
+    ani_array array = CreateAniArrayIntFromStdVector(env_, value);
+    if (array == nullptr) {
+        HILOG_ERROR("CreateAniArrayIntFromStdVector failed for key %{public}s", key);
+        ok_ = false;
+        return;
+    }
+    ani_status status = env_->Object_SetPropertyByName_Ref(target_, key, array);
+    if (status != ANI_OK) {
+        HILOG_ERROR("SetArrayInt32 failed status:%{public}d key:%{public}s", status, key);
+        ok_ = false;
+    }
+}
+
+void AniFormUtilWriter::SetEnumRef(const char *key, int32_t rawEnum, const char *enumName)
+{
+    if (enumName == nullptr) {
+        HILOG_ERROR("SetEnumRef: null enumName for key %{public}s", key);
+        ok_ = false;
+        return;
+    }
+    ani_enum_item enumItem {};
+    if (!AniEnumConvertUtil::EnumConvert_NativeToEts(env_, enumName, rawEnum, enumItem)) {
+        HILOG_ERROR("SetEnumRef: EnumConvert failed for key %{public}s enumName %{public}s", key, enumName);
+        ok_ = false;
+        return;
+    }
+    ani_status status = env_->Object_SetPropertyByName_Ref(target_, key, enumItem);
+    if (status != ANI_OK) {
+        HILOG_ERROR("SetEnumRef: Object_SetPropertyByName_Ref failed status:%{public}d key:%{public}s", status, key);
+        ok_ = false;
+    }
+}
 
 ani_object CreateAniObject(ani_env* env, const char *className)
 {
@@ -551,46 +511,51 @@ bool SetPropertyStringByName(ani_env* env, ani_object object, const char *name, 
     return true;
 }
 
-void SetPropertyBoolByName(ani_env *env, ani_object object, const char *name, bool value)
+bool SetPropertyBoolByName(ani_env *env, ani_object object, const char *name, bool value)
 {
     if (env == nullptr) {
         HILOG_ERROR("[%{public}s]null env", __FUNCTION__);
-        return;
+        return false;
     }
     ani_object obj = CreateBool(env, static_cast<ani_boolean>(value));
+    if (obj == nullptr) {
+        HILOG_ERROR("[%{public}s]CreateBool failed", __FUNCTION__);
+        return false;
+    }
     ani_status status = ANI_ERROR;
     if ((status = env->Object_SetPropertyByName_Ref(object, name, reinterpret_cast<ani_ref>(obj))) != ANI_OK) {
         HILOG_ERROR("[%{public}s]status:%{public}d", __FUNCTION__, status);
-        return;
+        return false;
     }
+    return true;
 }
 
-void SetPropertyBoolByNameValue(ani_env *env, ani_object object, const char *name, bool value)
+bool SetPropertyBoolByNameValue(ani_env *env, ani_object object, const char *name, bool value)
 {
     if (env == nullptr) {
         HILOG_ERROR("[%{public}s]null env", __FUNCTION__);
-        return;
+        return false;
     }
     ani_status status = ANI_ERROR;
     if ((status = env->Object_SetPropertyByName_Boolean(object, name, static_cast<ani_boolean>(value))) != ANI_OK) {
         HILOG_ERROR("[%{public}s]status:%{public}d", __FUNCTION__, status);
-        return;
+        return false;
     }
+    return true;
 }
 
-void SetPropertyDoubleByName(ani_env *env, ani_object object, const char *name, double value)
+bool SetPropertyDoubleByName(ani_env *env, ani_object object, const char *name, double value)
 {
     if (env == nullptr) {
         HILOG_ERROR("[%{public}s]null env", __FUNCTION__);
-        return;
+        return false;
     }
-
     ani_status status = ANI_ERROR;
     if ((status = env->Object_SetPropertyByName_Double(object, name, value)) != ANI_OK) {
         HILOG_ERROR("[%{public}s]status:%{public}d", __FUNCTION__, status);
-        return;
+        return false;
     }
-    return;
+    return true;
 }
 
 bool SetPropertyIntByName(ani_env *env, ani_object object, const char *name, int32_t value)
@@ -758,53 +723,10 @@ bool GetPropertyBoolByName(ani_env *env, ani_object object, const char *name, bo
     return true;
 }
 
+// delegates to FormParamValidator::ParseFormId, semantics byte-frozen
 bool ConvertStringToInt64(const std::string &strInfo, int64_t &int64Value)
 {
-    size_t strLength = strInfo.size();
-    if (strLength == ZERO_VALUE) {
-        int64Value = ZERO_VALUE;
-        return true;
-    }
-
-    const std::regex pattern("^0|-?[1-9][0-9]{0,18}$");
-    std::smatch match;
-    if (regex_match(strInfo, match, pattern)) {
-        if (strInfo.substr(ZERO_VALUE, ZERO_VALUE + 1) != "-") {
-            int maxSubValue = ConvertStringToInt(strInfo.substr(ZERO_VALUE, ZERO_VALUE + 1));
-            if (strLength < INT_64_LENGTH || (strLength == INT_64_LENGTH && maxSubValue < BASE_NUMBER)) {
-                auto result = std::from_chars(strInfo.data(), strInfo.data() + strLength, int64Value);
-                return result.ec == std::errc();
-            }
-            int64_t subValue;
-            const std::string newStrInfo = strInfo.substr(ZERO_VALUE + 1, INT_64_LENGTH - 1);
-            auto checkResult = std::from_chars(newStrInfo.data(), newStrInfo.data() + newStrInfo.size(), subValue);
-            if (checkResult.ec != std::errc()) {
-                return false;
-            }
-            if (strLength == INT_64_LENGTH && subValue <= (INT64_MAX - HEAD_BIT_NUM)) {
-                auto result = std::from_chars(strInfo.data(), strInfo.data() + strLength, int64Value);
-                return result.ec == std::errc();
-            }
-            return false;
-        }
-        int minSubValue = ConvertStringToInt(strInfo.substr(1, 1));
-        if (strLength < INT_64_LENGTH + 1 || (strLength == INT_64_LENGTH + 1 && minSubValue < BASE_NUMBER)) {
-            auto result = std::from_chars(strInfo.data(), strInfo.data() + strLength, int64Value);
-            return result.ec == std::errc();
-        }
-        int64_t subValue;
-        const std::string newStrInfo = strInfo.substr(ZERO_VALUE + TWO_VALUE, INT_64_LENGTH - 1);
-        auto checkResult = std::from_chars(newStrInfo.data(), newStrInfo.data() + newStrInfo.size(), subValue);
-        if (checkResult.ec != std::errc()) {
-            return false;
-        }
-        if (subValue <= (INT64_MAX - HEAD_BIT_NUM + 1)) {
-            auto result = std::from_chars(strInfo.data(), strInfo.data() + strLength, int64Value);
-            return result.ec == std::errc();
-        }
-    }
-    HILOG_DEBUG("regex_match failed");
-    return false;
+    return FormParamValidator::ParseFormId(strInfo, int64Value);
 }
 
 bool AsyncCallback(ani_env *env, const char *className, ani_object call, ani_object error, ani_object result)
@@ -933,36 +855,12 @@ ani_object CreateFormInstance(ani_env *env, const AppExecFwk::FormInstance &form
         HILOG_ERROR("[%{public}s]Object_New status:%{public}d or null infoObject", __FUNCTION__, status);
         return nullptr;
     }
-    std::string formStr = std::to_string(formInstance.formId);
-    if (!SetPropertyIntByName(env, infoObject, "dimension", formInstance.specification) ||
-        !SetPropertyStringByName(env, infoObject, "formId", formStr) ||
-        !SetPropertyStringByName(env, infoObject, "bundleName", formInstance.bundleName) ||
-        !SetPropertyStringByName(env, infoObject, "hostBundleName", formInstance.formHostName) ||
-        !SetPropertyStringByName(env, infoObject, "moduleName", formInstance.moduleName) ||
-        !SetPropertyStringByName(env, infoObject, "abilityName", formInstance.abilityName) ||
-        !SetPropertyStringByName(env, infoObject, "formName", formInstance.formName) ||
-        !SetPropertyStringByName(env, infoObject, "formDescription", formInstance.description)) {
-            HILOG_ERROR("CreateFormInstance failed");
-            return nullptr;
-    }
-    ani_enum_item visibilityType {};
-    if (!AniEnumConvertUtil::EnumConvert_NativeToEts(env, ENUMNAME_VISIBILITYTYPE,
-        formInstance.formVisiblity, visibilityType)) {
-        HILOG_ERROR("[%{public}s]visibilityType convert failed", __FUNCTION__);
-        return nullptr;
-    }
-    if ((status = env->Object_SetPropertyByName_Ref(infoObject, "visibilityType", visibilityType)) != ANI_OK) {
-        HILOG_ERROR("[%{public}s]visibilityType failed status:%{public}d", __FUNCTION__, status);
-        return nullptr;
-    }
-    ani_enum_item formUsageState {};
-    if (!AniEnumConvertUtil::EnumConvert_NativeToEts(env, ENUMNAME_FORMUSAGESTATE,
-        formInstance.formUsageState, formUsageState)) {
-        HILOG_ERROR("[%{public}s]formUsageState convert failed", __FUNCTION__);
-        return nullptr;
-    }
-    if ((status = env->Object_SetPropertyByName_Ref(infoObject, "formUsageState", formUsageState)) != ANI_OK) {
-        HILOG_ERROR("[%{public}s]formUsageState failed status:%{public}d", __FUNCTION__, status);
+
+    AniFormUtilWriter writer(env, infoObject);
+    FormValueMarshaller<FormInstance>::Marshall(
+        writer, formInstance, FORM_INSTANCE_FIELDS, FORM_INSTANCE_FIELDS_COUNT);
+    if (!writer.Ok()) {
+        HILOG_ERROR("[%{public}s]Marshall failed", __FUNCTION__);
         return nullptr;
     }
     return infoObject;
@@ -1011,6 +909,48 @@ ani_object CreateRunningFormInfos(ani_env *env, const std::vector<AppExecFwk::Ru
         index++;
     }
     return arrayObj;
+}
+
+static bool CreateRunningFormInfoEnum(ani_env *env,
+    const AppExecFwk::RunningFormInfo &runningFormInfo, ani_object &infoObject)
+{
+    HILOG_DEBUG("[%{public}s]call", __FUNCTION__);
+    if (env == nullptr) {
+        HILOG_ERROR("[%{public}s]null env", __FUNCTION__);
+        return false;
+    }
+    ani_status status = ANI_ERROR;
+    ani_enum_item visibilityType {};
+    if (!AniEnumConvertUtil::EnumConvert_NativeToEts(env,
+        AppExecFwk::ENUM_NAME_VISIBILITY_TYPE, runningFormInfo.formVisiblity, visibilityType)) {
+        HILOG_ERROR("[%{public}s]visibilityType convert failed", __FUNCTION__);
+        return false;
+    }
+    if ((status = env->Object_SetPropertyByName_Ref(infoObject, "visibilityType", visibilityType)) != ANI_OK) {
+        HILOG_ERROR("[%{public}s]visibilityType failed status:%{public}d", __FUNCTION__, status);
+        return false;
+    }
+    ani_enum_item formUsageState {};
+    if (!AniEnumConvertUtil::EnumConvert_NativeToEts(env,
+        AppExecFwk::ENUM_NAME_FORM_USAGE_STATE, runningFormInfo.formUsageState, formUsageState)) {
+        HILOG_ERROR("[%{public}s]formUsageState convert failed", __FUNCTION__);
+        return false;
+    }
+    if ((status = env->Object_SetPropertyByName_Ref(infoObject, "formUsageState", formUsageState)) != ANI_OK) {
+        HILOG_ERROR("[%{public}s]formUsageState failed status:%{public}d", __FUNCTION__, status);
+        return false;
+    }
+    ani_enum_item formLocation {};
+    if (!AniEnumConvertUtil::EnumConvert_NativeToEts(env,
+        AppExecFwk::ENUM_NAME_FORM_LOCATION, runningFormInfo.formLocation, formLocation)) {
+        HILOG_ERROR("formLocation convert failed");
+        return false;
+    }
+    if ((status = env->Object_SetPropertyByName_Ref(infoObject, "formLocation", formLocation)) != ANI_OK) {
+        HILOG_ERROR("formLocation failed status:%{public}d", status);
+        return false;
+    }
+    return true;
 }
 
 ani_object CreateRunningFormInfo(ani_env *env, const AppExecFwk::RunningFormInfo &runningFormInfo)
@@ -1522,6 +1462,21 @@ void ExtractProxyVector(ani_env *env, std::vector<AppExecFwk::FormDataProxy> &fo
     }
 }
 
+int32_t DispatchSyncCallbackResult(ani_env *env, ani_object callback, int32_t ret, ani_object payload)
+{
+    if (ret == 0) {
+        if (payload == nullptr) {
+            InvokeAsyncWithBusinessError(env, callback,
+                static_cast<int32_t>(ERR_APPEXECFWK_FORM_COMMON_CODE), nullptr);
+            return static_cast<int32_t>(ERR_APPEXECFWK_FORM_COMMON_CODE);
+        }
+        InvokeAsyncWithBusinessError(env, callback, 0, payload);
+    } else {
+        InvokeAsyncWithBusinessError(env, callback, ret, nullptr);
+    }
+    return ret;
+}
+
 void InvokeAsyncWithBusinessError(ani_env *env, ani_object obj, int32_t internalErrorCode, ani_object arg)
 {
     auto extErrCode = AppExecFwk::FormErrors::GetInstance().QueryExternalErrorCode(internalErrorCode);
@@ -1576,44 +1531,10 @@ void SetFormInfoFields(ani_env *env, ani_object formInfoAni, const AppExecFwk::F
         HILOG_ERROR("[%{public}s]invalid param", __FUNCTION__);
         return;
     }
-    // Set nullable boolean properties
-    SetPropertyBoolByName(env, formInfoAni, "enableBlurBackground", formInfo.enableBlurBackground);
-    SetPropertyBoolByName(env, formInfoAni, "resizable", formInfo.resizable);
-    SetPropertyBoolByName(env, formInfoAni, "isStandbySupported", formInfo.standby.isSupported);
-    SetPropertyBoolByName(env, formInfoAni, "isStandbyAdapted", formInfo.standby.isAdapted);
-    SetPropertyBoolByName(env, formInfoAni, "isPrivacySensitive", formInfo.standby.isPrivacySensitive);
-    SetPropertyBoolByName(env, formInfoAni, "isTemplateForm", formInfo.isTemplateForm);
-    SetPropertyBoolByName(env, formInfoAni, "isColorModeRefreshEnabled", formInfo.isColorModeRefreshEnabled);
-    // Set boolean properties
-    SetPropertyBoolByNameValue(env, formInfoAni, "isDefault", formInfo.defaultFlag);
-    SetPropertyBoolByNameValue(env, formInfoAni, "formVisibleNotify", formInfo.formVisibleNotify);
-    SetPropertyBoolByNameValue(env, formInfoAni, "updateEnabled", formInfo.updateEnabled);
-    SetPropertyBoolByNameValue(env, formInfoAni, "isDynamic", formInfo.isDynamic);
-    SetPropertyBoolByNameValue(env, formInfoAni, "transparencyEnabled", formInfo.transparencyEnabled);
-    // Set enum properties
-    SetPropertyIntByName(env, formInfoAni, "renderingMode", static_cast<int>(formInfo.renderingMode));
-    SetPropertyIntByName(env, formInfoAni, "type", static_cast<int>(formInfo.type));
-    // Set unsigned integer properties
-    SetPropertyIntByName(env, formInfoAni, "displayNameId", formInfo.displayNameId);
-    SetPropertyIntByName(env, formInfoAni, "descriptionId", formInfo.descriptionId);
-    // Set integer properties
-    SetPropertyIntByName(env, formInfoAni, "updateDuration", formInfo.updateDuration);
-    SetPropertyIntByName(env, formInfoAni, "defaultDimension", formInfo.defaultDimension);
-    // Set string properties
-    SetStringProperty(env, formInfoAni, "bundleName", formInfo.bundleName);
-    SetStringProperty(env, formInfoAni, "moduleName", formInfo.moduleName);
-    SetStringProperty(env, formInfoAni, "abilityName", formInfo.abilityName);
-    SetStringProperty(env, formInfoAni, "name", formInfo.name);
-    SetStringProperty(env, formInfoAni, "displayName", formInfo.displayName);
-    SetStringProperty(env, formInfoAni, "description", formInfo.description);
-    SetStringProperty(env, formInfoAni, "jsComponentName", formInfo.jsComponentName);
-    SetStringProperty(env, formInfoAni, "formConfigAbility", formInfo.formConfigAbility);
-    SetStringProperty(env, formInfoAni, "scheduledUpdateTime", formInfo.scheduledUpdateTime);
-    SetStringProperty(env, formInfoAni, "groupId", formInfo.groupId);
-
-    SetFormInfoArrayProperties(env, formInfoAni, formInfo);
-    SetFormInfoFunInteractionParams(env, formInfoAni, formInfo.funInteractionParams);
-    SetFormInfoSceneAnimationParams(env, formInfoAni, formInfo.sceneAnimationParams);
+    AniFormUtilWriter writer(env, formInfoAni);
+    AppExecFwk::FormValueMarshaller<AppExecFwk::FormInfo>::Marshall(
+        writer, formInfo, AppExecFwk::FORM_INFO_FIELDS<AppExecFwk::AniFormInfoHooks>,
+        AppExecFwk::FORM_INFO_FIELDS_COUNT<AppExecFwk::AniFormInfoHooks>);
 }
 
 void SetRecordKeyValue(ani_env *env, ani_object &recordObject, std::string &key, ani_object &value)
@@ -1662,23 +1583,10 @@ void SetRunningFormInfoFields(ani_env *env, ani_object formInfoAni, AppExecFwk::
         HILOG_ERROR("[%{public}s]invalid param", __FUNCTION__);
         return;
     }
-    // Set basic integer properties
-    env->Object_SetPropertyByName_Int(formInfoAni, "dimension", formInfo.dimension);
-
-    // Set string properties
-    SetStringProperty(env, formInfoAni, "formId", std::to_string(formInfo.formId));
-    SetStringProperty(env, formInfoAni, "formName", formInfo.formName);
-    SetStringProperty(env, formInfoAni, "bundleName", formInfo.bundleName);
-    SetStringProperty(env, formInfoAni, "moduleName", formInfo.moduleName);
-    SetStringProperty(env, formInfoAni, "abilityName", formInfo.abilityName);
-    SetStringProperty(env, formInfoAni, "formDescription", formInfo.description);
-    SetStringProperty(env, formInfoAni, "hostBundleName", formInfo.hostBundleName);
-    SetPropertyBoolByName(env, formInfoAni, "isColorModeRefreshEnabled", formInfo.isColorModeRefreshEnabled);
-
-    // Set enum properties
-    env->Object_SetPropertyByName_Int(formInfoAni, "formLocation", static_cast<int>(formInfo.formLocation));
-    env->Object_SetPropertyByName_Int(formInfoAni, "formUsageState", static_cast<int>(formInfo.formUsageState));
-    env->Object_SetPropertyByName_Int(formInfoAni, "visibilityType", static_cast<int>(formInfo.formVisiblity));
+    AniFormUtilWriter writer(env, formInfoAni);
+    FormValueMarshaller<RunningFormInfo>::Marshall(
+        writer, formInfo, RUNNING_FORM_INFO_FIELDS,
+        RUNNING_FORM_INFO_FIELDS_COUNT);
 }
 
 bool ConvertStringArrayToInt64Vector(ani_env *env, const ani_object arrayObj, std::vector<int64_t> &int64Vector)
@@ -1723,4 +1631,103 @@ bool ConvertStringArrayToInt64Vector(ani_env *env, const ani_object arrayObj, st
 
 } // namespace FormAniUtil
 } // namespace AbilityRuntime
+} // namespace OHOS
+
+// FormInfo side-specific hook provider for form_info_fields.h.
+namespace OHOS {
+namespace AppExecFwk {
+
+void AniFormInfoHooks::HookFormInfoType(Writer &w, const FormInfo &fi, const char *key)
+{
+    // ANI: type is plain int32 (enum_as_int).
+    w.SetInt32(key, static_cast<int32_t>(fi.type));
+}
+
+void AniFormInfoHooks::HookFormInfoCustomizeData(Writer &w, const FormInfo &fi, const char *key)
+{
+    auto &aw = static_cast<AbilityRuntime::FormAniUtil::AniFormUtilWriter &>(w);
+    ani_object record{};
+    if (!AbilityRuntime::CreateFormCustomizeDataRecord(aw.Env(), record, fi.customizeDatas)) {
+        HILOG_ERROR("CreateFormCustomizeDataRecord failed for key %{public}s", key);
+        return;
+    }
+    ani_status status = aw.Env()->Object_SetPropertyByName_Ref(aw.Target(), key, record);
+    if (status != ANI_OK) {
+        HILOG_ERROR("Object_SetPropertyByName_Ref failed for key %{public}s status:%{public}d", key, status);
+    }
+}
+
+void AniFormInfoHooks::HookFormInfoFunInteractionParams(Writer &w, const FormInfo &fi, const char *key)
+{
+    auto &aw = static_cast<AbilityRuntime::FormAniUtil::AniFormUtilWriter &>(w);
+    ani_env *env = aw.Env();
+    ani_object target = aw.Target();
+    ani_object obj = AbilityRuntime::FormAniUtil::CreateAniObject(env, AbilityRuntime::ETS_FUNINTERACTIONPARAMS_NAME);
+    if (obj == nullptr) {
+        HILOG_ERROR("Cannot create funInteractionParams object");
+        return;
+    }
+    AbilityRuntime::FormAniUtil::AniFormUtilWriter subWriter(env, obj);
+    FormValueMarshaller<FormFunInteractionParams>::Marshall(
+        subWriter, fi.funInteractionParams,
+        FORM_FUN_INTERACTION_FIELDS, FORM_FUN_INTERACTION_FIELDS_COUNT);
+    ani_status status = env->Object_SetPropertyByName_Ref(target, key, obj);
+    if (status != ANI_OK) {
+        HILOG_ERROR("Object_SetPropertyByName_Ref failed for key %{public}s status:%{public}d", key, status);
+    }
+}
+
+void AniFormInfoHooks::HookFormInfoSceneAnimationParams(Writer &w, const FormInfo &fi, const char *key)
+{
+    auto &aw = static_cast<AbilityRuntime::FormAniUtil::AniFormUtilWriter &>(w);
+    ani_env *env = aw.Env();
+    ani_object target = aw.Target();
+    ani_object obj = AbilityRuntime::FormAniUtil::CreateAniObject(env, AbilityRuntime::ETS_SCENEANIMATIONPARAMS_NAME);
+    if (obj == nullptr) {
+        HILOG_ERROR("Cannot create sceneAnimationParams object");
+        return;
+    }
+    AbilityRuntime::FormAniUtil::AniFormUtilWriter subWriter(env, obj);
+    FormValueMarshaller<FormSceneAnimationParams>::Marshall(
+        subWriter, fi.sceneAnimationParams,
+        FORM_SCENE_ANIMATION_FIELDS<AniFormInfoHooks>, FORM_SCENE_ANIMATION_FIELDS_COUNT<AniFormInfoHooks>);
+    ani_status status = env->Object_SetPropertyByName_Ref(target, key, obj);
+    if (status != ANI_OK) {
+        HILOG_ERROR("Object_SetPropertyByName_Ref failed for key %{public}s status:%{public}d", key, status);
+    }
+}
+
+void AniFormInfoHooks::HookFormInfoPreviewImages(Writer &w, const FormInfo &fi, const char *key)
+{
+    auto &aw = static_cast<AbilityRuntime::FormAniUtil::AniFormUtilWriter &>(w);
+    ani_env *env = aw.Env();
+    ani_object target = aw.Target();
+    // Frozen semantics: legacy code narrowed uint32 IDs to int32 before building the array.
+    std::vector<int32_t> previewImagesInt(fi.formPreviewImages.begin(), fi.formPreviewImages.end());
+    ani_array previewImagesAni = AbilityRuntime::CreateAniArrayIntFromStdVector(env, previewImagesInt);
+    if (previewImagesAni == nullptr) {
+        HILOG_ERROR("CreateAniArrayIntFromStdVector failed for key %{public}s", key);
+        return;
+    }
+    ani_status status = env->Object_SetPropertyByName_Ref(target, key, previewImagesAni);
+    if (status != ANI_OK) {
+        HILOG_ERROR("Object_SetPropertyByName_Ref failed for key %{public}s status:%{public}d", key, status);
+    }
+}
+
+void AniFormInfoHooks::HookSceneAnimationTriggerTypes(Writer &w, const FormSceneAnimationParams &p, const char *key)
+{
+    auto &aw = static_cast<AbilityRuntime::FormAniUtil::AniFormUtilWriter &>(w);
+    ani_array arr = AbilityRuntime::CreateTriggerTypesAniArray(aw.Env(), p.triggerTypes);
+    if (arr == nullptr) {
+        HILOG_ERROR("CreateTriggerTypesAniArray failed for key %{public}s", key);
+        return;
+    }
+    ani_status status = aw.Env()->Object_SetPropertyByName_Ref(aw.Target(), key, arr);
+    if (status != ANI_OK) {
+        HILOG_ERROR("Object_SetPropertyByName_Ref failed for key %{public}s status:%{public}d", key, status);
+    }
+}
+
+} // namespace AppExecFwk
 } // namespace OHOS

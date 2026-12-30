@@ -16,34 +16,45 @@
 #ifndef OHOS_FORM_FWK_JS_FORM_HOST_H
 #define OHOS_FORM_FWK_JS_FORM_HOST_H
 
+#include <map>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
 #include "event_handler.h"
 #include "form_host_delegate_stub.h"
-#include "js_runtime_utils.h"
 #include "napi/native_api.h"
 #include "napi/native_common.h"
 #include "napi/native_node_api.h"
 #include "napi_common_want.h"
+#include "form_info.h"
 #include "form_instance.h"
+#include "form_async_callback.h"
 #include "form_custom_config.h"
 #include "form_mgr_errors.h"
+#include "napi_env_adapter.h"
+#include "want.h"
 
 namespace OHOS {
 namespace AbilityRuntime {
 
 napi_value JsFormHostInit(napi_env env, napi_value exportObj);
 
-class FormRouterProxyCallbackClient : public std::enable_shared_from_this<FormRouterProxyCallbackClient> {
+class FormRouterProxyCallbackClient : public AppExecFwk::FormCallbackClient<NapiEnvAdapter> {
 public:
-    FormRouterProxyCallbackClient(napi_env env, napi_ref callbackRef);
+    FormRouterProxyCallbackClient(NapiEnvAdapter adapter, napi_ref callbackRef)
+        : AppExecFwk::FormCallbackClient<NapiEnvAdapter>(std::move(adapter)),
+          callbackRef_(callbackRef) {}
 
     ~FormRouterProxyCallbackClient();
 
     void ProcessFormRouterProxy(const OHOS::AAFwk::Want &want);
 
 private:
-    std::shared_ptr<AppExecFwk::EventHandler> handler_ = nullptr;
     napi_ref callbackRef_ = nullptr;
-    napi_env env_;
+    void InvokeWith(const OHOS::AAFwk::Want &want);
 };
 
 class JsFormRouterProxyMgr : public AppExecFwk::FormHostDelegateStub {
@@ -105,7 +116,7 @@ public:
     void UnregisterFormWantCallbackListener();
 
 private:
-    mutable std::mutex FormRouterProxyCallbackMutex_;
+    mutable std::mutex formRouterProxyCallbackMutex_;
 
     std::map<int64_t, std::shared_ptr<FormRouterProxyCallbackClient>> formRouterProxyCallbackMap_;
     std::shared_ptr<AppExecFwk::EventHandler> handler_ = nullptr;

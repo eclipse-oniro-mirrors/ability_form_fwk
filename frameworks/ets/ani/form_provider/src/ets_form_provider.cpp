@@ -14,18 +14,20 @@
  */
 #include "ets_form_provider.h"
 
-#include <iostream>
 #include <vector>
 #include <cinttypes>
-#include <regex>
 
+#include "ability_context.h"
 #include "ani_common_want.h"
-#include "js_runtime_utils.h"
 #include "ani_form_common_util.h"
+#include "ani_form_util_writer.h"
+#include "ani_entry_hook.h"
 #include "ani_form_error_util.h"
+#include "event_handler.h"
 #include "fms_log_wrapper.h"
 #include "form_mgr.h"
 #include "form_histogram_utils.h"
+#include "rect_fields.h"
 
 namespace OHOS {
 namespace AbilityRuntime {
@@ -87,25 +89,10 @@ ani_object WrapRectInner(ani_env *env, ani_object rectobject, const AppExecFwk::
         HILOG_ERROR("[%{public}s]env is nullptr", __FUNCTION__);
         return nullptr;
     }
-    ani_status status = ANI_ERROR;
-    status = env->Object_SetPropertyByName_Double(rectobject, PROVIDER_RECT_LEFT, rect.left);
-    if (status != ANI_OK) {
-        HILOG_ERROR("[%{public}s]set exitCode failed status:%{public}d", __FUNCTION__, status);
-        return nullptr;
-    }
-    status = env->Object_SetPropertyByName_Double(rectobject, PROVIDER_RECT_TOP, rect.top);
-    if (status != ANI_OK) {
-        HILOG_ERROR("[%{public}s]set exitCode failed status:%{public}d", __FUNCTION__, status);
-        return nullptr;
-    }
-    status = env->Object_SetPropertyByName_Double(rectobject, PROVIDER_RECT_WIDTH, rect.width);
-    if (status != ANI_OK) {
-        HILOG_ERROR("[%{public}s]set exitCode failed status:%{public}d", __FUNCTION__, status);
-        return nullptr;
-    }
-    status = env->Object_SetPropertyByName_Double(rectobject, PROVIDER_RECT_HEIGHT, rect.height);
-    if (status != ANI_OK) {
-        HILOG_ERROR("[%{public}s]set exitCode failed status:%{public}d", __FUNCTION__, status);
+    AniFormUtilWriter writer(env, rectobject);
+    FormValueMarshaller<AppExecFwk::Rect>::Marshall(writer, rect, RECT_FIELDS, RECT_FIELDS_COUNT);
+    if (!writer.Ok()) {
+        HILOG_ERROR("[%{public}s]Marshall failed", __FUNCTION__);
         return nullptr;
     }
     return rectobject;
@@ -243,13 +230,14 @@ void SetFormNextRefreshTime([[maybe_unused]] ani_env *env, ani_string formId, an
         return;
     }
     int64_t formIdNum = FormIdAniStrtoInt64(env, formId);
-    auto ret = FormMgr::GetInstance().SetNextRefreshTime(formIdNum, minute);
-    if (ret != ERR_OK) {
-        HILOG_ERROR("SetNextRefreshTime failed");
-        InvokeAsyncWithBusinessError(env, callback, ret, nullptr);
-        return;
-    }
-    InvokeAsyncWithBusinessError(env, callback, ERR_OK, nullptr);
+    AniEntryFlow::SyncCallback(env, callback,
+        [formIdNum, minute]() {
+            auto r = FormMgr::GetInstance().SetNextRefreshTime(formIdNum, minute);
+            if (r != ERR_OK) {
+                HILOG_ERROR("SetNextRefreshTime failed");
+            }
+            return r;
+        });
     HILOG_DEBUG("[%{public}s]End", __FUNCTION__);
 }
 
@@ -273,17 +261,20 @@ void UpdateForm([[maybe_unused]] ani_env *env, ani_string formId, ani_string dat
     if (!IsRefUndefined(env, proxies)) {
         ExtractProxyVector(env, formDataProxies, proxies);
     }
-    auto ret = FormMgr::GetInstance().UpdateForm(formIdNum, formProviderData, formDataProxies);
-    if (ret != ERR_OK) {
-        HILOG_ERROR("UpdateForm failed.Return code:%{public}d", static_cast<int>(ret));
-    }
-    InvokeAsyncWithBusinessError(env, callback, ret, nullptr);
+    AniEntryFlow::SyncCallback(env, callback,
+        [formIdNum, formProviderData = std::move(formProviderData),
+            formDataProxies = std::move(formDataProxies)]() {
+            auto r = FormMgr::GetInstance().UpdateForm(formIdNum, formProviderData, formDataProxies);
+            if (r != ERR_OK) {
+                HILOG_ERROR("UpdateForm failed. Return code: %{public}d", static_cast<int>(r));
+            }
+            return r;
+        });
     HILOG_DEBUG("[%{public}s]End", __FUNCTION__);
 }
 
 void GetFormsInfo([[maybe_unused]] ani_env *env, ani_object callback, ani_object filter)
 {
-    HILOG_DEBUG("[%{public}s]Call", __FUNCTION__);
     if (env == nullptr) {
         HILOG_ERROR("[%{public}s]env is nullptr", __FUNCTION__);
         return;
@@ -300,42 +291,41 @@ void GetFormsInfo([[maybe_unused]] ani_env *env, ani_object callback, ani_object
         formInfoFilter.moduleName = AniStringToStdString(env, static_cast<ani_string>(moduleName));
     }
 
-    std::vector<FormInfo> formInfos;
-    auto ret = FormMgr::GetInstance().GetFormsInfo(formInfoFilter, formInfos);
-    if (ret != ERR_OK) {
-        InvokeAsyncWithBusinessError(env, callback, ret, nullptr);
-        return;
-    }
-
-    ani_object formInfosArray = GetAniArray(env, formInfos.size());
-    if (formInfosArray == nullptr) {
-        HILOG_ERROR("[%{public}s]GetAniArray failed", __FUNCTION__);
-        InvokeAsyncWithBusinessError(env, callback, ERR_APPEXECFWK_FORM_COMMON_CODE, nullptr);
-        return;
-    }
-
-    ani_size index = 0;
-    for (auto &formInfo : formInfos) {
-        ani_object formInfoAni = CreateAniObject(env, FORM_INFO_INNER_CLASS_NAME);
-        if (formInfoAni == nullptr) {
-            HILOG_ERROR("[%{public}s]CreateAniObject failed", __FUNCTION__);
-            InvokeAsyncWithBusinessError(env, callback, ERR_APPEXECFWK_FORM_COMMON_CODE, nullptr);
-            return;
-        }
-        SetFormInfoFields(env, formInfoAni, formInfo);
-        ani_status status = env->Object_CallMethodByName_Void(formInfosArray, ANI_SETTER_MARKER,
-            PROVIDER_SET_SIGNATURE, index, formInfoAni);
-        if (status != ANI_OK) {
-            HILOG_ERROR("[%{public}s]Object_CallMethodByName_Void failed,error code:%{public}d",
-                __FUNCTION__, static_cast<int>(status));
-            InvokeAsyncWithBusinessError(env, callback, ERR_APPEXECFWK_FORM_COMMON_CODE, nullptr);
-            return;
-        }
-        index++;
-    }
-
-    InvokeAsyncWithBusinessError(env, callback, ret, formInfosArray);
-    HILOG_DEBUG("[%{public}s]End", __FUNCTION__);
+    auto formInfos = std::make_shared<std::vector<FormInfo>>();
+    AniEntryFlow::SyncCallback(env, callback,
+        [formInfoFilter = std::move(formInfoFilter), formInfos]() {
+            auto r = FormMgr::GetInstance().GetFormsInfo(formInfoFilter, *formInfos);
+            if (r != ERR_OK) {
+                HILOG_ERROR("GetFormsInfo failed, error code: %{public}d", static_cast<int>(r));
+            }
+            return r;
+        },
+        [formInfos, funcName = __FUNCTION__](ani_env *env) -> ani_object {
+            ani_object formInfosArray = GetAniArray(env, formInfos->size());
+            if (formInfosArray == nullptr) {
+                HILOG_ERROR("[%{public}s]GetAniArray failed, size:%{public}zu", funcName, formInfos->size());
+                return nullptr;
+            }
+            ani_size index = 0;
+            for (auto &formInfo : *formInfos) {
+                ani_object formInfoAni = CreateAniObject(env, FORM_INFO_INNER_CLASS_NAME);
+                if (formInfoAni == nullptr) {
+                    HILOG_ERROR("[%{public}s]CreateAniObject failed, class:%{public}s", funcName,
+                        FORM_INFO_INNER_CLASS_NAME);
+                    return nullptr;
+                }
+                SetFormInfoFields(env, formInfoAni, formInfo);
+                ani_status status = env->Object_CallMethodByName_Void(formInfosArray, ANI_SETTER_MARKER,
+                    PROVIDER_SET_SIGNATURE, index, formInfoAni);
+                if (status != ANI_OK) {
+                    HILOG_ERROR("Object_CallMethodByName_Void failed, error code: %{public}d",
+                        static_cast<int>(status));
+                    return nullptr;
+                }
+                index++;
+            }
+            return formInfosArray;
+        });
 }
 
 void OpenFormEditAbility([[maybe_unused]] ani_env *env, ani_string abilityName,
@@ -362,28 +352,32 @@ void OpenFormEditAbility([[maybe_unused]] ani_env *env, ani_string abilityName,
         return;
     }
 
-    auto ret = FormMgr::GetInstance().OpenFormEditAbility(stdAbilityName, formIdNum, isMainPage);
-    if (ret != ERR_OK) {
-        HILOG_ERROR("OpenFormEditAbility failed,error code:%{public}d", ret);
-        PrepareExceptionAndThrow(env, ret);
-    }
-
+    AniEntryFlow::SyncThrow(env,
+        [stdAbilityName = std::move(stdAbilityName), formIdNum, isMainPage]() {
+            auto r = FormMgr::GetInstance().OpenFormEditAbility(stdAbilityName, formIdNum, isMainPage);
+            if (r != ERR_OK) {
+                HILOG_ERROR("OpenFormEditAbility failed, error code: %{public}d", r);
+            }
+            return r;
+        });
     HILOG_DEBUG("[%{public}s]End", __FUNCTION__);
 }
 
 void CloseFormEditAbility(ani_env *env, ani_boolean isMainPage)
 {
     HILOG_DEBUG("[%{public}s]Call", __FUNCTION__);
-    auto ret = FormMgr::GetInstance().CloseFormEditAbility(isMainPage);
     if (env == nullptr) {
         HILOG_ERROR("[%{public}s]env is nullptr", __FUNCTION__);
         return;
     }
-    if (ret != ERR_OK) {
-        HILOG_ERROR("CloseFormEditAbility failed,error code:%{public}d", ret);
-        PrepareExceptionAndThrow(env, ret);
-    }
-
+    AniEntryFlow::SyncThrow(env,
+        [isMainPage]() {
+            auto r = FormMgr::GetInstance().CloseFormEditAbility(isMainPage);
+            if (r != ERR_OK) {
+                HILOG_ERROR("CloseFormEditAbility failed, error code: %{public}d", r);
+            }
+            return r;
+        });
     HILOG_DEBUG("[%{public}s]End", __FUNCTION__);
 }
 
@@ -406,23 +400,21 @@ void OpenFormManager([[maybe_unused]] ani_env *env, ani_object wantObj)
     const std::string abilityName = want.GetElement().GetAbilityName();
     want.SetElementName(bundleName, abilityName);
 
-    auto ret = FormMgr::GetInstance().OpenFormManagePage(want);
-    HILOG_INFO("OpenFormManager return code:%{public}d", static_cast<int>(ret));
-    if (ret != ERR_OK) {
-        if (ret == ERR_APPEXECFWK_FORM_INVALID_BUNDLENAME) {
-            ret = ERR_APPEXECFWK_FORM_OPEN_MANAGER_BUNDLE_MISMATCH;
-        } else if (ret == ERR_APPEXECFWK_FORM_NOT_TRUST) {
-            ret = ERR_APPEXECFWK_FORM_OPEN_MANAGER_NOT_FOREGROUND;
-        }
-        int32_t externalErrorCode = 0;
-        std::string errorMessage;
-        FormMgr::GetInstance().GetExternalError(ret, externalErrorCode, errorMessage);
-        HILOG_ERROR("fail to OpenFormManagePage, errorCode:%{public}d, errorMessage:%{public}s",
-            externalErrorCode, errorMessage.c_str());
-        EtsFormErrorUtil::Throw(env, externalErrorCode, errorMessage);
-        return;
-    }
-
+    AniEntryFlow::SyncThrow(env,
+        [want]() {
+            auto r = FormMgr::GetInstance().OpenFormManagePage(want);
+            HILOG_INFO("OpenFormManager return code: %{public}d", static_cast<int>(r));
+            if (r != ERR_OK) {
+                // Dedicated codes so the external error tells bundle mismatch / non-foreground apart.
+                if (r == ERR_APPEXECFWK_FORM_INVALID_BUNDLENAME) {
+                    r = ERR_APPEXECFWK_FORM_OPEN_MANAGER_BUNDLE_MISMATCH;
+                } else if (r == ERR_APPEXECFWK_FORM_NOT_TRUST) {
+                    r = ERR_APPEXECFWK_FORM_OPEN_MANAGER_NOT_FOREGROUND;
+                }
+                HILOG_ERROR("OpenFormManager failed, error code: %{public}d", static_cast<int>(r));
+            }
+            return r;
+        });
     HILOG_DEBUG("[%{public}s]End", __FUNCTION__);
 }
 
@@ -662,18 +654,15 @@ void RequestPublishForm(ani_env *env, ani_object wantObj, ani_object callback, a
     ani_string dataObjStr, ani_object proxies)
 {
     FormHistogramUtils::ReportHistogramBoolean("Form.Provider.requestPublishForm", HISTOGRAM_BOOLEAN_SAMPLE);
-    HILOG_DEBUG("[%{public}s]Call", __FUNCTION__);
     if (env == nullptr) {
         HILOG_ERROR("[%{public}s]env is nullptr", __FUNCTION__);
         return;
     }
     if (IsRefUndefined(env, wantObj)) {
-        InvokeAsyncWithBusinessError(env, callback,
-            static_cast<int>(ERR_APPEXECFWK_FORM_INVALID_PARAM), nullptr);
+        InvokeAsyncWithBusinessError(env, callback, static_cast<int>(ERR_APPEXECFWK_FORM_INVALID_PARAM), nullptr);
         return;
     }
 
-    ani_string formIdAniStr = nullptr;
     auto formProviderData = std::make_unique<FormProviderData>();
     if (withFormBindingData) {
         std::string formProviderDataStr = AniStringToStdString(env, dataObjStr);
@@ -689,29 +678,31 @@ void RequestPublishForm(ani_env *env, ani_object wantObj, ani_object callback, a
     Want want;
     if (!AppExecFwk::UnwrapWant(env, wantObj, want)) {
         HILOG_ERROR("UnwrapWant failed");
-        InvokeAsyncWithBusinessError(env, callback,
-            static_cast<int>(ERR_APPEXECFWK_FORM_INVALID_PARAM), nullptr);
+        InvokeAsyncWithBusinessError(env, callback, static_cast<int>(ERR_APPEXECFWK_FORM_INVALID_PARAM), nullptr);
         return;
     }
 
-    int64_t formId;
-    int32_t ret = FormMgr::GetInstance().RequestPublishForm(want, withFormBindingData, formProviderData, formId,
-        formDataProxies);
-    if (ret != ERR_OK) {
-        HILOG_ERROR("RequestPublishForm failed with error:%{public}d", ret);
-        InvokeAsyncWithBusinessError(env, callback, ret, nullptr);
-        return;
-    }
-
-    std::string formIdStr = std::to_string(formId);
-    ani_status status = env->String_NewUTF8(formIdStr.c_str(), formIdStr.size(), &formIdAniStr);
-    if (status != ANI_OK) {
-        HILOG_ERROR("String_NewUTF8 failed,status:%{public}d", status);
-        InvokeAsyncWithBusinessError(env, callback, ERR_APPEXECFWK_FORM_COMMON_CODE, nullptr);
-        return;
-    }
-    HILOG_INFO("[%{public}s]End", __FUNCTION__);
-    InvokeAsyncWithBusinessError(env, callback, ret, formIdAniStr);
+    auto formId = std::make_shared<int64_t>(0);
+    AniEntryFlow::SyncCallback(env, callback,
+        [want, withFormBindingData, formProviderData = std::move(formProviderData), formId,
+            formDataProxies = std::move(formDataProxies)]() mutable {
+            auto r = FormMgr::GetInstance().RequestPublishForm(want, withFormBindingData, formProviderData, *formId,
+                formDataProxies);
+            if (r != ERR_OK) {
+                HILOG_ERROR("RequestPublishForm failed with error: %{public}d", r);
+            }
+            return r;
+        },
+        [formId](ani_env *env) -> ani_object {
+            std::string formIdStr = std::to_string(*formId);
+            ani_string formIdAniStr = nullptr;
+            ani_status status = env->String_NewUTF8(formIdStr.c_str(), formIdStr.size(), &formIdAniStr);
+            if (status != ANI_OK) {
+                HILOG_ERROR("String_NewUTF8 failed,status:%{public}d", status);
+                return nullptr;
+            }
+            return formIdAniStr;
+        });
 }
 
 void GetPublishedFormInfos([[maybe_unused]] ani_env *env, ani_object callback)
@@ -723,41 +714,43 @@ void GetPublishedFormInfos([[maybe_unused]] ani_env *env, ani_object callback)
         return;
     }
 
-    std::vector<RunningFormInfo> formInfos;
-    auto ret = FormMgr::GetInstance().GetPublishedFormInfos(formInfos);
-    if (ret != ERR_OK) {
-        HILOG_ERROR("GetPublishedFormInfos failed,error code:%{public}d", static_cast<int>(ret));
-        InvokeAsyncWithBusinessError(env, callback, ret, nullptr);
-        return;
-    }
-
-    ani_object formInfosArray = GetAniArray(env, formInfos.size());
-    if (formInfosArray == nullptr) {
-        HILOG_ERROR("[%{public}s]GetAniArray failed", __FUNCTION__);
-        InvokeAsyncWithBusinessError(env, callback,
-            static_cast<int32_t>(ERR_APPEXECFWK_FORM_COMMON_CODE), nullptr);
-        return;
-    }
-    ani_size index = 0;
-    for (auto &formInfo : formInfos) {
-        ani_object runningFormInfoAni = CreateAniObject(env, RUNNING_FORM_INFO_INNER_CLASS_NAME);
-        if (runningFormInfoAni == nullptr) {
-            HILOG_ERROR("[%{public}s]CreateAniObject failed", __FUNCTION__);
-            ani_ref undefinedRef = nullptr;
-            env->GetUndefined(&undefinedRef);
-            runningFormInfoAni = reinterpret_cast<ani_object>(undefinedRef);
-        } else {
-            SetRunningFormInfoFields(env, runningFormInfoAni, formInfo);
-        }
-        ani_status status = env->Object_CallMethodByName_Void(
-            formInfosArray, ANI_SETTER_MARKER, PROVIDER_SET_SIGNATURE, index, runningFormInfoAni);
-        if (status != ANI_OK) {
-            HILOG_ERROR("[%{public}s]Object_CallMethodByName_Void failed,error code:%{public}d",
-                __FUNCTION__, static_cast<int>(status));
-        }
-        index++;
-    }
-    InvokeAsyncWithBusinessError(env, callback, ret, formInfosArray);
+    auto formInfos = std::make_shared<std::vector<RunningFormInfo>>();
+    AniEntryFlow::SyncCallback(env, callback,
+        [formInfos]() {
+            auto r = FormMgr::GetInstance().GetPublishedFormInfos(*formInfos);
+            if (r != ERR_OK) {
+                HILOG_ERROR("GetPublishedFormInfos failed, error code: %{public}d", static_cast<int>(r));
+            }
+            return r;
+        },
+        [formInfos, funcName = __FUNCTION__](ani_env *env) -> ani_object {
+            ani_object formInfosArray = GetAniArray(env, formInfos->size());
+            if (formInfosArray == nullptr) {
+                HILOG_ERROR("[%{public}s]GetAniArray failed, size:%{public}zu", funcName, formInfos->size());
+                return nullptr;
+            }
+            ani_size index = 0;
+            for (auto &formInfo : *formInfos) {
+                ani_object runningFormInfoAni = CreateAniObject(env, RUNNING_FORM_INFO_INNER_CLASS_NAME);
+                if (runningFormInfoAni == nullptr) {
+                    HILOG_ERROR("[%{public}s]CreateAniObject failed, class:%{public}s", funcName,
+                        RUNNING_FORM_INFO_INNER_CLASS_NAME);
+                    ani_ref undefinedRef = nullptr;
+                    env->GetUndefined(&undefinedRef);
+                    runningFormInfoAni = static_cast<ani_object>(undefinedRef);
+                } else {
+                    SetRunningFormInfoFields(env, runningFormInfoAni, formInfo);
+                }
+                ani_status status = env->Object_CallMethodByName_Void(
+                    formInfosArray, ANI_SETTER_MARKER, PROVIDER_SET_SIGNATURE, index, runningFormInfoAni);
+                if (status != ANI_OK) {
+                    HILOG_ERROR("Object_CallMethodByName_Void failed, error code: %{public}d",
+                        static_cast<int>(status));
+                }
+                index++;
+            }
+            return formInfosArray;
+        });
     HILOG_DEBUG("[%{public}s]End", __FUNCTION__);
 }
 
@@ -835,22 +828,23 @@ void ReloadAllForms(ani_env* env, ani_object etsContext, ani_object callback)
         return;
     }
 
-    int32_t reloadNum = 0;
-    auto ret = FormMgr::GetInstance().ReloadAllForms(reloadNum);
-    if (ret != ERR_OK) {
-        HILOG_ERROR("ReloadAllForms failed,error code:%{public}d", static_cast<int>(ret));
-        InvokeAsyncWithBusinessError(env, callback, ret, nullptr);
-        return;
-    }
-
-    ani_object etsReloadNum = CreateInt(env, reloadNum);
-    if (etsReloadNum == nullptr) {
-        HILOG_ERROR("CreateInt failed");
-        InvokeAsyncWithBusinessError(env, callback, ERR_APPEXECFWK_FORM_COMMON_CODE, nullptr);
-        return;
-    }
-    InvokeAsyncWithBusinessError(env, callback, ret, etsReloadNum);
-
+    auto reloadNum = std::make_shared<int32_t>(0);
+    AniEntryFlow::SyncCallback(env, callback,
+        [reloadNum]() {
+            auto r = FormMgr::GetInstance().ReloadAllForms(*reloadNum);
+            if (r != ERR_OK) {
+                HILOG_ERROR("ReloadAllForms failed, error code: %{public}d", static_cast<int>(r));
+            }
+            return r;
+        },
+        [reloadNum](ani_env *env) -> ani_object {
+            ani_object etsReloadNum = CreateInt(env, *reloadNum);
+            if (etsReloadNum == nullptr) {
+                HILOG_ERROR("CreateInt failed");
+                return nullptr;
+            }
+            return etsReloadNum;
+        });
     HILOG_DEBUG("[%{public}s]End", __FUNCTION__);
 }
 
@@ -1000,7 +994,7 @@ void EtsFormProviderProxyMgr::PublishFormCrossBundleControlInner(
     SetPropertyStringByName(env, bundleInfo, "targetBundleName", dataParam->bundleInfo.targetBundleName);
     SetPropertyStringByName(env, bundleInfo, "targetTemplateFormDetailId",
         dataParam->bundleInfo.targetTemplateFormDetailId);
-    ani_object callbackObj = reinterpret_cast<ani_object>(crossBundleControlCallback_);
+    ani_object callbackObj = static_cast<ani_object>(crossBundleControlCallback_);
     ani_boolean result = ANI_FALSE;
     if ((status = env->Object_CallMethodByName_Boolean(
         callbackObj, "invoke", nullptr, &result, bundleInfo)) != ANI_OK) {

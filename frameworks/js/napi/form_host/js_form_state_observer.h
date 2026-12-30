@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023 Huawei Device Co., Ltd.
+ * Copyright (c) 2023-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -17,17 +17,24 @@
 #define OHOS_FORM_FWK_JS_FORM_STATE_OBSERVER_H
 
 #include <map>
+#include <memory>
 #include <mutex>
+#include <string>
+#include <unordered_map>
 #include <vector>
 #include "event_handler.h"
 #include "form_mgr_interface.h"
 #include "form_mgr.h"
+#include "form_mgr_errors.h"
 #include "js_form_state_observer_stub.h"
-#include "js_runtime_utils.h"
 #include "napi/native_api.h"
 #include "napi/native_common.h"
 #include "napi/native_node_api.h"
 #include "running_form_info.h"
+#include "form_async_callback.h"
+#include "napi_env_adapter.h"
+
+class NativeReference;
 
 namespace OHOS {
 namespace AbilityRuntime {
@@ -66,36 +73,26 @@ private:
     napi_env env_ = nullptr;
 };
 
-class FormAddCallbackClient : public std::enable_shared_from_this<FormAddCallbackClient> {
+class FormAddCallbackClient : public AppExecFwk::FormCallbackClient<NapiEnvAdapter> {
 public:
-    FormAddCallbackClient(napi_env env, napi_ref callbackRef);
-
+    FormAddCallbackClient(NapiEnvAdapter adapter, napi_ref callbackRef);
     ~FormAddCallbackClient();
-
     void ProcessFormAdd(const std::string &bundleName, const AppExecFwk::RunningFormInfo &runningFormInfo);
-
     bool IsStrictEqual(napi_value callback);
-
 private:
-    std::shared_ptr<AppExecFwk::EventHandler> handler_ = nullptr;
     napi_ref callbackRef_ {};
-    napi_env env_;
+    void InvokeWith(const AppExecFwk::RunningFormInfo &runningFormInfo);
 };
 
-class FormRemoveCallbackClient : public std::enable_shared_from_this<FormRemoveCallbackClient> {
+class FormRemoveCallbackClient : public AppExecFwk::FormCallbackClient<NapiEnvAdapter> {
 public:
-    FormRemoveCallbackClient(napi_env env, napi_ref callbackRef);
-
+    FormRemoveCallbackClient(NapiEnvAdapter adapter, napi_ref callbackRef);
     ~FormRemoveCallbackClient();
-
     void ProcessFormRemove(const std::string &bundleName, const AppExecFwk::RunningFormInfo &runningFormInfo);
-
     bool IsStrictEqual(napi_value callback);
-
 private:
-    std::shared_ptr<AppExecFwk::EventHandler> handler_ = nullptr;
     napi_ref callbackRef_ = nullptr;
-    napi_env env_;
+    void InvokeWith(const AppExecFwk::RunningFormInfo &runningFormInfo);
 };
 
 class JsFormStateObserver : public JsFormStateObserverStub {

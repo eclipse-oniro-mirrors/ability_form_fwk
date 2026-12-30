@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023 Huawei Device Co., Ltd.
+ * Copyright (c) 2023-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -33,17 +33,16 @@ namespace {
     constexpr uint KEY_LIMIT = 16;
 }
 
-FormAddCallbackClient::FormAddCallbackClient(napi_env env, napi_ref callbackRef)
-{
-    env_ = env;
-    callbackRef_ = callbackRef;
-    handler_ = std::make_shared<AppExecFwk::EventHandler>(AppExecFwk::EventRunner::GetMainEventRunner());
-}
+FormAddCallbackClient::FormAddCallbackClient(NapiEnvAdapter adapter, napi_ref callbackRef)
+    : FormCallbackClient<NapiEnvAdapter>(std::move(adapter)),
+      callbackRef_(callbackRef)
+{}
 
 FormAddCallbackClient::~FormAddCallbackClient()
 {
-    if (env_ != nullptr && callbackRef_ != nullptr) {
-        napi_delete_reference(env_, callbackRef_);
+    napi_env env = GetAdapter().GetEnv();
+    if (env != nullptr && callbackRef_ != nullptr) {
+        napi_delete_reference(env, callbackRef_);
         callbackRef_ = nullptr;
     }
 }
@@ -51,42 +50,24 @@ FormAddCallbackClient::~FormAddCallbackClient()
 void FormAddCallbackClient::ProcessFormAdd(const std::string &bundleName,
     const AppExecFwk::RunningFormInfo &runningFormInfo)
 {
-    if (handler_ == nullptr) {
-        HILOG_INFO("[%{public}s]null handler", __FUNCTION__);
-        return;
+    if (!PostTask([this, runningFormInfo]() {
+            InvokeWith(runningFormInfo);
+        })) {
+        HILOG_ERROR("post formAdd callback failed");
     }
-    handler_->PostSyncTask([thisWeakPtr = weak_from_this(), bundleName, runningFormInfo]() {
-        auto sharedThis = thisWeakPtr.lock();
-        if (sharedThis == nullptr) {
-            HILOG_ERROR("[%{public}s]null sharedThis", __FUNCTION__);
-            return;
-        }
-        AbilityRuntime::HandleScope scopeGuard(sharedThis->env_);
-        napi_value callbackValues = nullptr;
-        if (napi_create_object(sharedThis->env_, &callbackValues) != napi_ok || callbackValues == nullptr) {
-            HILOG_ERROR("[%{public}s]napi_create_object failed", __FUNCTION__);
-            return;
-        }
-        ParseRunningFormInfoIntoNapi(sharedThis->env_, runningFormInfo, callbackValues);
-        napi_value callResult;
-        napi_value myCallback = nullptr;
-        napi_get_reference_value(sharedThis->env_, sharedThis->callbackRef_, &myCallback);
-        if (myCallback != nullptr) {
-            napi_call_function(sharedThis->env_, nullptr, myCallback, ARGS_ONE, &callbackValues, &callResult);
-        }
-    });
 }
 
 bool FormAddCallbackClient::IsStrictEqual(napi_value callback)
 {
+    napi_env env = GetAdapter().GetEnv();
     bool isEqual = false;
     napi_value myCallback = nullptr;
-    napi_status status = napi_get_reference_value(env_, callbackRef_, &myCallback);
+    napi_status status = napi_get_reference_value(env, callbackRef_, &myCallback);
     if (status != napi_ok || myCallback == nullptr) {
         HILOG_ERROR("[%{public}s]get reference value failed", __FUNCTION__);
         return false;
     }
-    status = napi_strict_equals(env_, myCallback, callback, &isEqual);
+    status = napi_strict_equals(env, myCallback, callback, &isEqual);
     if (status != napi_ok) {
         HILOG_ERROR("[%{public}s]napi_strict_equals failed", __FUNCTION__);
         return false;
@@ -95,17 +76,33 @@ bool FormAddCallbackClient::IsStrictEqual(napi_value callback)
     return isEqual;
 }
 
-FormRemoveCallbackClient::FormRemoveCallbackClient(napi_env env, napi_ref callbackRef)
+void FormAddCallbackClient::InvokeWith(const AppExecFwk::RunningFormInfo &runningFormInfo)
 {
-    env_ = env;
-    callbackRef_ = callbackRef;
-    handler_ = std::make_shared<AppExecFwk::EventHandler>(AppExecFwk::EventRunner::GetMainEventRunner());
+    napi_env env = GetAdapter().GetEnv();
+    napi_value callbackValues = nullptr;
+    if (napi_create_object(env, &callbackValues) != napi_ok || callbackValues == nullptr) {
+        HILOG_ERROR("[%{public}s]napi_create_object failed", __FUNCTION__);
+        return;
+    }
+    ParseRunningFormInfoIntoNapi(env, runningFormInfo, callbackValues);
+    napi_value callResult;
+    napi_value myCallback = nullptr;
+    napi_get_reference_value(env, callbackRef_, &myCallback);
+    if (myCallback != nullptr) {
+        napi_call_function(env, nullptr, myCallback, ARGS_ONE, &callbackValues, &callResult);
+    }
 }
+
+FormRemoveCallbackClient::FormRemoveCallbackClient(NapiEnvAdapter adapter, napi_ref callbackRef)
+    : FormCallbackClient<NapiEnvAdapter>(std::move(adapter)),
+      callbackRef_(callbackRef)
+{}
 
 FormRemoveCallbackClient::~FormRemoveCallbackClient()
 {
-    if (env_ != nullptr && callbackRef_ != nullptr) {
-        napi_delete_reference(env_, callbackRef_);
+    napi_env env = GetAdapter().GetEnv();
+    if (env != nullptr && callbackRef_ != nullptr) {
+        napi_delete_reference(env, callbackRef_);
         callbackRef_ = nullptr;
     }
 }
@@ -113,48 +110,47 @@ FormRemoveCallbackClient::~FormRemoveCallbackClient()
 void FormRemoveCallbackClient::ProcessFormRemove(const std::string &bundleName,
     const AppExecFwk::RunningFormInfo &runningFormInfo)
 {
-    if (handler_ == nullptr) {
-        HILOG_INFO("[%{public}s]null handler", __FUNCTION__);
-        return;
+    if (!PostTask([this, runningFormInfo]() {
+            InvokeWith(runningFormInfo);
+        })) {
+        HILOG_ERROR("post formRemove callback failed");
     }
-    handler_->PostSyncTask([thisWeakPtr = weak_from_this(), bundleName, runningFormInfo]() {
-        auto sharedThis = thisWeakPtr.lock();
-        if (sharedThis == nullptr) {
-            HILOG_ERROR("[%{public}s]null sharedThis", __FUNCTION__);
-            return;
-        }
-        AbilityRuntime::HandleScope scopeGuard(sharedThis->env_);
-        napi_value callbackValues = nullptr;
-        if (napi_create_object(sharedThis->env_, &callbackValues) != napi_ok || callbackValues == nullptr) {
-            HILOG_ERROR("[%{public}s]napi_create_object failed", __FUNCTION__);
-            return;
-        }
-        ParseRunningFormInfoIntoNapi(sharedThis->env_, runningFormInfo, callbackValues);
-        napi_value callResult;
-        napi_value myCallback = nullptr;
-        napi_get_reference_value(sharedThis->env_, sharedThis->callbackRef_, &myCallback);
-        if (myCallback != nullptr) {
-            napi_call_function(sharedThis->env_, nullptr, myCallback, ARGS_ONE, &callbackValues, &callResult);
-        }
-    });
 }
 
 bool FormRemoveCallbackClient::IsStrictEqual(napi_value callback)
 {
+    napi_env env = GetAdapter().GetEnv();
     bool isEqual = false;
     napi_value myCallback = nullptr;
-    napi_status status = napi_get_reference_value(env_, callbackRef_, &myCallback);
+    napi_status status = napi_get_reference_value(env, callbackRef_, &myCallback);
     if (status != napi_ok || myCallback == nullptr) {
         HILOG_ERROR("[%{public}s]get reference value failed", __FUNCTION__);
         return false;
     }
-    status = napi_strict_equals(env_, myCallback, callback, &isEqual);
+    status = napi_strict_equals(env, myCallback, callback, &isEqual);
     if (status != napi_ok) {
         HILOG_ERROR("[%{public}s]napi_strict_equals failed", __FUNCTION__);
         return false;
     }
     HILOG_INFO("[%{public}s]isStrictEqual:%{public}d", __FUNCTION__, isEqual);
     return isEqual;
+}
+
+void FormRemoveCallbackClient::InvokeWith(const AppExecFwk::RunningFormInfo &runningFormInfo)
+{
+    napi_env env = GetAdapter().GetEnv();
+    napi_value callbackValues = nullptr;
+    if (napi_create_object(env, &callbackValues) != napi_ok || callbackValues == nullptr) {
+        HILOG_ERROR("[%{public}s]napi_create_object failed", __FUNCTION__);
+        return;
+    }
+    ParseRunningFormInfoIntoNapi(env, runningFormInfo, callbackValues);
+    napi_value callResult;
+    napi_value myCallback = nullptr;
+    napi_get_reference_value(env, callbackRef_, &myCallback);
+    if (myCallback != nullptr) {
+        napi_call_function(env, nullptr, myCallback, ARGS_ONE, &callbackValues, &callResult);
+    }
 }
 
 sptr<JsFormStateObserver> JsFormStateObserver::GetInstance()
@@ -198,7 +194,7 @@ bool JsFormStateObserver::RegisterFormAddCallback(const napi_env env,
         HILOG_ERROR("[%{public}s]create reference failed", __FUNCTION__);
         return false;
     }
-    std::shared_ptr<FormAddCallbackClient> callbackClient = std::make_shared<FormAddCallbackClient>(env,
+    std::shared_ptr<FormAddCallbackClient> callbackClient = std::make_shared<FormAddCallbackClient>(NapiEnvAdapter(env),
         callbackRef);
 
     std::lock_guard<std::mutex> lock(addFormCallbackMutex_);
@@ -232,7 +228,7 @@ bool JsFormStateObserver::RegisterFormRemoveCallback(const napi_env env,
         return false;
     }
     std::shared_ptr<FormRemoveCallbackClient> callbackClient =
-        std::make_shared<FormRemoveCallbackClient>(env, callbackRef);
+        std::make_shared<FormRemoveCallbackClient>(NapiEnvAdapter(env), callbackRef);
 
     std::lock_guard<std::mutex> lock(removeFormCallbackMutex_);
     auto formRemoveCallbacks = formRemoveCallbackMap_.find(bundleName);

@@ -54,6 +54,7 @@ ohos_shared_library("formutil_ani") {
   deps = [
     "${form_fwk_ani_path}/utils:util_ani",
     "${form_fwk_path}:fmskit_native",
+    "${form_fwk_common_path}:form_common_headers",
   ]
 
   external_deps = [

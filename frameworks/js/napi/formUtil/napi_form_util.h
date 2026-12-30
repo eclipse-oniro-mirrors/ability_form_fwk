@@ -16,7 +16,10 @@
 #ifndef OHOS_FORM_FWK_NAPI_FORM_UTIL_H
 #define OHOS_FORM_FWK_NAPI_FORM_UTIL_H
 
-#include "ability.h"
+#include <string>
+#include <vector>
+
+#include "form_info.h"
 #include "form_info_filter.h"
 #include "form_instance.h"
 #include "form_instances_filter.h"
@@ -26,11 +29,12 @@
 #include "napi/native_api.h"
 #include "napi/native_common.h"
 #include "napi/native_node_api.h"
-#include "nlohmann/json.hpp"
 #include "running_form_info.h"
 
 namespace OHOS {
 namespace AbilityRuntime {
+// Frozen copies keep this inner header self-contained for external consumers;
+// napi_form_util.cpp static_asserts parity with form_error_catalog.h.
 const int32_t ERR_COMMON = 1;
 const int32_t ERR_PERMISSION_DENY = 2;
 const int32_t ERR_GET_INFO_FAILED = 4;
@@ -116,7 +120,7 @@ public:
     static bool ThrowParamError(napi_env env, const std::string &extraMessage);
 
     static int ConvertStringToInt(const std::string &strInfo, int radix = BASE_REQUEST_CODE_NUM);
-    
+
     static long long ConvertStringToLongLong(const std::string &strInfo, int radix = BASE_REQUEST_CODE_NUM);
 
     static void RejectCurrentTask(napi_env env, NapiAsyncTask &task, int32_t errCode);
@@ -126,10 +130,25 @@ public:
     // Keep d.ts-declared permission denials; converge other transport failures to the
     // TEMPLATE_FORM_IPC_CONNECTION_FAILED carrier (maps to the declared 16500050).
     static int32_t NormalizeIpcErrorCode(int32_t errCode);
+
+    static napi_value StringifyJsObject(napi_env env, napi_value obj);
+
+    // Paradigm B (ASYNC_INLINE) result tail: reject/resolve by (ret, result).
+    static void CompleteAsyncInlineResult(napi_env env, NapiAsyncTask &task, int32_t ret, napi_value result);
+
+    // Paradigm B (ASYNC_INLINE) scheduling: shared slot + worker/JS handoff.
+    static napi_value ScheduleAsyncInline(const char *scheduleTag, napi_env env, napi_value lastParam,
+        NapiAsyncTask::CompleteCallback complete);
+
+    // argc guard tail: throw the param-num error, then return undefined.
+    // The "[%{public}s]invalid argc" log stays at the call site so __FUNCTION__
+    // and the FMS log tag keep resolving to the caller.
+    static napi_value ArgcGuardFail(napi_env env, size_t argc, const char *spec);
 private:
     static std::string CreateParamTypeErrorMessage(const std::string &paramName, const std::string &type);
 };
 
+// Legacy formhost_napi / formprovider_napi helpers.
 std::string QueryRetMsg(int32_t errorCode);
 int32_t QueryRetCode(int32_t innerErrorCode);
 napi_value NapiGetResult(napi_env env, int iResult);
@@ -147,9 +166,6 @@ napi_value CreateRunningFormInfos(napi_env env,
     const std::vector<AppExecFwk::RunningFormInfo> &runningFormInfos);
 napi_value CreateRunningFormInfo(napi_env env, const AppExecFwk::RunningFormInfo &runningFormInfo);
 napi_value CreateFormInfo(napi_env env, const OHOS::AppExecFwk::FormInfo &formInfo);
-napi_value CreateRunningFormInfos(napi_env env,
-    const std::vector<AppExecFwk::RunningFormInfo> &runningFormInfos);
-napi_value CreateRunningFormInfo(napi_env env, const AppExecFwk::RunningFormInfo &runningFormInfo);
 napi_value CreateFormCustomizeDatas(
     napi_env env, const std::vector<OHOS::AppExecFwk::FormCustomizeData> &customizeDatas);
 bool GetStringPropFromNapi(napi_env env, napi_value args, const char *name, std::string &out);
@@ -157,6 +173,7 @@ bool ParseParam(napi_env env, napi_value args, AppExecFwk::FormInstancesFilter &
 std::string GetStringFromNapi(napi_env env, napi_value value);
 napi_value CreateFormInstances(napi_env env, const std::vector<AppExecFwk::FormInstance> &formInstances);
 napi_value CreateFormInstance(napi_env env, const AppExecFwk::FormInstance &formInstance);
+
 
 // Service discovery
 napi_value CreatePeerFormHostServiceInfos(napi_env env,
@@ -178,4 +195,5 @@ napi_value CreateNewRunningFormInfo(napi_env env, const AppExecFwk::RunningFormI
 napi_value GetValidArray(napi_env env, napi_value value, const char *name);
 }  // namespace AbilityRuntime
 }  // namespace OHOS
+
 #endif /* OHOS_FORM_FWK_NAPI_FORM_UTIL_H */
