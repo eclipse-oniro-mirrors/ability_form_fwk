@@ -1793,7 +1793,6 @@ public:
         }
     }
 
-
 private:
     AcquireFormDataTask task_;
     void InvokeWith(AAFwk::WantParams data);

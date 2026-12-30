@@ -165,7 +165,6 @@ public:
         want_ = want;
     }
 
-
 private:
     Want want_;
     AcquireFormStateTask task_;
