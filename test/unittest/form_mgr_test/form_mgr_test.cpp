@@ -4611,7 +4611,7 @@ HWTEST_F(FormMgrTest, FormMgrTest_0258, TestSize.Level1) {
     overflowInfo.duration = -1;
     bool isOverflow = true;
     ErrCode result = FormMgr::GetInstance().RequestOverflow(formId, overflowInfo, isOverflow);
-    EXPECT_EQ(result, ERR_APPEXECFWK_FORM_INVALID_PARAM);
+    EXPECT_EQ(result, ERR_APPEXECFWK_FORM_INVALID_OVERFLOW_DURATION);
     GTEST_LOG_(INFO) << "FormMgrTest_0258 test ends";
 }
 

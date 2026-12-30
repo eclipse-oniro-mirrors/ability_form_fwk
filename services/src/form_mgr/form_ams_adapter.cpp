@@ -38,7 +38,7 @@ ErrCode FormAmsAdapter::StartUIAbilityByFms(const int32_t uid, const Want &want)
     std::string dstAbilityName = securedWant.GetElement().GetAbilityName();
     if (dstAbilityName.empty()) {
         HILOG_ERROR("bundleName or abilityName is empty");
-        return ERR_APPEXECFWK_FORM_INVALID_PARAM;
+        return ERR_APPEXECFWK_FORM_INVALID_ABILITYNAME;
     }
     std::string bundleName;
     auto ret = FormBmsHelper::GetInstance().GetBundleNameByUid(uid, bundleName);

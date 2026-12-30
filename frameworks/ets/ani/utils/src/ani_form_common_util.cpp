@@ -1525,7 +1525,7 @@ void ExtractProxyVector(ani_env *env, std::vector<AppExecFwk::FormDataProxy> &fo
 void InvokeAsyncWithBusinessError(ani_env *env, ani_object obj, int32_t internalErrorCode, ani_object arg)
 {
     auto extErrCode = AppExecFwk::FormErrors::GetInstance().QueryExternalErrorCode(internalErrorCode);
-    auto errMsg = AppExecFwk::FormErrors::GetInstance().GetErrorMsgByExternalErrorCode(extErrCode);
+    auto errMsg = AppExecFwk::FormErrors::GetInstance().QueryExternalErrorMessage(internalErrorCode, extErrCode);
     if (env == nullptr) {
         HILOG_ERROR("[%{public}s]env is nullptr", __FUNCTION__);
         return;

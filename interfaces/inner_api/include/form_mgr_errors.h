@@ -151,6 +151,8 @@ enum {
     // sub-reasons of OpenFormManagePage, produced by the API caller side only, mapped to external 16501000
     ERR_APPEXECFWK_FORM_OPEN_MANAGER_BUNDLE_MISMATCH,  // 2293874
     ERR_APPEXECFWK_FORM_OPEN_MANAGER_NOT_FOREGROUND,   // 2293875
+    ERR_APPEXECFWK_FORM_INVALID_OVERFLOW_DURATION,     // 2293876
+    ERR_APPEXECFWK_FORM_INVALID_ABILITYNAME,           // 2293877
 };
 
 // External Error Code

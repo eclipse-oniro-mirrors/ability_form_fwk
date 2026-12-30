@@ -2353,6 +2353,9 @@ ErrCode FormMgr::RequestPublishFormWithSnapshot(Want &want, bool withFormBinding
     FormEventHiAppEvent::WriteAppFormEndEvent(ret, beginTime, "RequestPublishFormWithSnapshot",
         publishFormData, processorId);
 #endif
+    if (ret == ERR_APPEXECFWK_PARCEL_ERROR) {
+        return ERR_FORM_EXTERNAL_IPC_ERROR;
+    }
     return ret;
 }
 
@@ -2569,7 +2572,7 @@ ErrCode FormMgr::RequestOverflow(const int64_t formId, const OverflowInfo &overf
     }
     if (isOverflow && overflowInfo.duration <= 0) {
         HILOG_ERROR("RequestOverflow failed,duration is invalid");
-        return ERR_APPEXECFWK_FORM_INVALID_PARAM;
+        return ERR_APPEXECFWK_FORM_INVALID_OVERFLOW_DURATION;
     }
     ErrCode errCode = Connect();
     if (errCode != ERR_OK) {
