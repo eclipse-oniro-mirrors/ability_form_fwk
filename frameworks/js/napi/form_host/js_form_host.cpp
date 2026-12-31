@@ -1,4 +1,3 @@
-
 /*
  * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -20,24 +19,25 @@
 #include "form_info.h"
 #include "form_info_filter.h"
 #include "form_instance.h"
-#include "form_instances_filter.h"
 #include "form_callback_interface.h"
 #include "form_host_client.h"
 #include "form_mgr.h"
 #include "form_mgr_errors.h"
 #include "form_histogram_utils.h"
+#include "form_param_validator.h"
 #include "form_service_info.h"
 #include "ipc_skeleton.h"
-#include "js_runtime.h"
 #include "js_runtime_utils.h"
 #include "napi_common_data.h"
 #include "napi_form_util.h"
+#include "napi_entry_hook.h"
 #include "napi/native_api.h"
 #include "napi/native_node_api.h"
 #include "napi_common_util.h"
 #include "napi_common_want.h"
-#include "runtime.h"
 #include "tokenid_kit.h"
+#include "form_async_callback.h"
+#include "napi_env_adapter.h"
 
 namespace OHOS {
 namespace AbilityRuntime {
@@ -46,7 +46,6 @@ using namespace OHOS::AAFwk;
 using namespace OHOS::AppExecFwk;
 
 namespace {
-    constexpr uint32_t MAX_FORM_IDS_COUNT = 1024;
     constexpr int REF_COUNT = 1;
     // NANOSECONDS mean 10^9 nano second
     constexpr int64_t NANOSECONDS = 1000000000;
@@ -86,117 +85,75 @@ namespace {
 }
 
 class ShareFormCallBackClient : public ShareFormCallBack,
-                                public std::enable_shared_from_this<ShareFormCallBackClient> {
+                                public AppExecFwk::FormCallbackClient<NapiEnvAdapter> {
 public:
     using ShareFormTask = std::function<void(int32_t)>;
-    explicit ShareFormCallBackClient(ShareFormTask &&task) : task_(std::move(task))
-    {
-        auto runner = AppExecFwk::EventRunner::GetMainEventRunner();
-        if (runner != nullptr) {
-            handler_ = std::make_shared<AppExecFwk::EventHandler>(runner);
-        }
-    }
+    explicit ShareFormCallBackClient(NapiEnvAdapter adapter, ShareFormTask &&task)
+        : FormCallbackClient<NapiEnvAdapter>(std::move(adapter)),
+          task_(std::move(task))
+    {}
 
     virtual ~ShareFormCallBackClient() = default;
 
     void ProcessShareFormResponse(int32_t result) override
     {
-        if (handler_) {
-            handler_->PostSyncTask([thisWeakPtr = weak_from_this(), result] () {
-                auto client = thisWeakPtr.lock();
-                if (client == nullptr) {
-                    HILOG_ERROR("[%{public}s]null client", __FUNCTION__);
-                    return;
-                }
-                client->task_(result);
-            });
+        if (!PostTask([this, result]() {
+                InvokeWith(result);
+            })) {
+            HILOG_ERROR("post shareForm callback failed");
         }
     }
 
 private:
     ShareFormTask task_;
-    std::shared_ptr<AppExecFwk::EventHandler> handler_;
+    void InvokeWith(const int32_t result);
 };
 
-class FormUninstallCallbackClient : public std::enable_shared_from_this<FormUninstallCallbackClient> {
+void ShareFormCallBackClient::InvokeWith(const int32_t result)
+{
+    if (!task_) {
+        HILOG_ERROR("task is null");
+        return;
+    }
+    task_(result);
+}
+
+class FormUninstallCallbackClient : public AppExecFwk::FormCallbackClient<NapiEnvAdapter> {
 public:
-    FormUninstallCallbackClient(napi_env env, napi_ref callbackRef) : callbackRef_(callbackRef), env_(env)
-    {
-        auto runner = AppExecFwk::EventRunner::GetMainEventRunner();
-        if (runner != nullptr) {
-            handler_ = std::make_shared<AppExecFwk::EventHandler>(runner);
-        }
-    }
+    FormUninstallCallbackClient(NapiEnvAdapter adapter, napi_ref callbackRef)
+        : AppExecFwk::FormCallbackClient<NapiEnvAdapter>(std::move(adapter)),
+          callbackRef_(callbackRef) {}
 
-    virtual ~FormUninstallCallbackClient()
-    {
-        if (callbackRef_ != nullptr && env_ != nullptr) {
-            napi_delete_reference(env_, callbackRef_);
-        }
-    }
+    virtual ~FormUninstallCallbackClient();
 
-    void ProcessFormUninstall(const int64_t formId)
-    {
-        if (handler_ == nullptr) {
-            HILOG_INFO("[%{public}s]null handler", __FUNCTION__);
-            return;
-        }
-        handler_->PostSyncTask([thisWeakPtr = weak_from_this(), formId]() {
-            auto sharedThis = thisWeakPtr.lock();
-            if (sharedThis == nullptr) {
-                HILOG_ERROR("[%{public}s]null sharedThis", __FUNCTION__);
-                return;
-            }
-            AbilityRuntime::HandleScope scopeGuard(sharedThis->env_);
-            HILOG_DEBUG("task complete formId:%{public}" PRId64 ".", formId);
-            std::string formIdString = std::to_string(formId);
-            napi_value callbackValues;
-            napi_create_string_utf8(sharedThis->env_, formIdString.c_str(), NAPI_AUTO_LENGTH, &callbackValues);
-            napi_value callResult;
-            napi_value myCallback = nullptr;
-            napi_get_reference_value(sharedThis->env_, sharedThis->callbackRef_, &myCallback);
-            if (myCallback != nullptr) {
-                napi_call_function(sharedThis->env_, nullptr, myCallback, ARGS_ONE, &callbackValues, &callResult);
-            }
-        });
-    }
+    void ProcessFormUninstall(const int64_t formId);
 
-    bool IsStrictEqual(napi_value callback)
-    {
-        bool isEqual = false;
-        napi_value myCallback = nullptr;
-        napi_get_reference_value(env_, callbackRef_, &myCallback);
-        napi_strict_equals(env_, myCallback, callback, &isEqual);
-        HILOG_INFO("isStrictEqual = %{public}d", isEqual);
-        return isEqual;
-    }
+    bool IsStrictEqual(napi_value callback);
 
 private:
-    std::shared_ptr<AppExecFwk::EventHandler> handler_ = nullptr;
-    napi_ref callbackRef_ {};
-    napi_env env_;
+    napi_ref callbackRef_ = nullptr;
+    void InvokeWith(const int64_t formId);
 };
 
 class JsFormStateCallbackClient : public FormStateCallbackInterface,
-                                  public std::enable_shared_from_this<JsFormStateCallbackClient> {
+                                  public AppExecFwk::FormCallbackClient<NapiEnvAdapter> {
 public:
     using AcquireFormStateTask = std::function<void(int32_t, Want)>;
-    explicit JsFormStateCallbackClient(AcquireFormStateTask &&task) : task_(std::move(task))
-    {
-        auto runner = AppExecFwk::EventRunner::GetMainEventRunner();
-        if (runner != nullptr) {
-            handler_ = std::make_shared<AppExecFwk::EventHandler>(runner);
-        }
-    }
+    explicit JsFormStateCallbackClient(NapiEnvAdapter adapter, AcquireFormStateTask &&task)
+        : FormCallbackClient<NapiEnvAdapter>(std::move(adapter)),
+          task_(std::move(task))
+    {}
 
     virtual ~JsFormStateCallbackClient() = default;
 
     void ProcessAcquireState(FormState state) override
     {
-        if (handler_) {
-            handler_->PostSyncTask([client = shared_from_this(), state] () {
-                client->task_(static_cast<int32_t>(state), client->want_);
-            });
+        int32_t stateValue = static_cast<int32_t>(state);
+        if (!PostTask([this, stateValue]() {
+                // Read want_ on the main/VM thread (same thread as SetWant).
+                InvokeWith(stateValue, want_);
+            })) {
+            HILOG_ERROR("post acquireFormState callback failed");
         }
     }
 
@@ -204,52 +161,110 @@ public:
     {
         want_ = want;
     }
+
 private:
     Want want_;
     AcquireFormStateTask task_;
-    std::shared_ptr<AppExecFwk::EventHandler> handler_ = nullptr;
+    void InvokeWith(const int32_t state, const Want &want);
 };
 
+void JsFormStateCallbackClient::InvokeWith(const int32_t state, const Want &want)
+{
+    if (!task_) {
+        HILOG_ERROR("task is null");
+        return;
+    }
+    task_(state, want);
+}
+
 class JsFormDataCallbackClient : public FormDataCallbackInterface,
-                                 public std::enable_shared_from_this<JsFormDataCallbackClient> {
+                                 public AppExecFwk::FormCallbackClient<NapiEnvAdapter> {
 public:
     using AcquireFormDataTask = std::function<void(AAFwk::WantParams data)>;
-    explicit JsFormDataCallbackClient(AcquireFormDataTask &&task) : task_(std::move(task))
-    {
-        auto runner = AppExecFwk::EventRunner::GetMainEventRunner();
-        if (runner != nullptr) {
-            handler_ = std::make_shared<AppExecFwk::EventHandler>(runner);
-        }
-    }
+    explicit JsFormDataCallbackClient(NapiEnvAdapter adapter, AcquireFormDataTask &&task)
+        : FormCallbackClient<NapiEnvAdapter>(std::move(adapter)),
+          task_(std::move(task))
+    {}
 
     virtual ~JsFormDataCallbackClient() = default;
 
     void ProcessAcquireFormData(AAFwk::WantParams data) override
     {
-        if (handler_) {
-            handler_->PostSyncTask([thisWeakPtr = weak_from_this(), data] () {
-                auto client = thisWeakPtr.lock();
-                if (client == nullptr) {
-                    HILOG_ERROR("[%{public}s]null client", __FUNCTION__);
-                    return;
-                }
-                client->task_(data);
-            });
+        if (!PostTask([this, data = std::move(data)]() mutable {
+                InvokeWith(std::move(data));
+            })) {
+            HILOG_ERROR("post acquireFormData callback failed");
         }
     }
+
 private:
     AcquireFormDataTask task_;
-    std::shared_ptr<AppExecFwk::EventHandler> handler_ = nullptr;
+    void InvokeWith(AAFwk::WantParams data);
 };
 
+void JsFormDataCallbackClient::InvokeWith(AAFwk::WantParams data)
+{
+    if (!task_) {
+        HILOG_ERROR("task is null");
+        return;
+    }
+    task_(std::move(data));
+}
+
+FormUninstallCallbackClient::~FormUninstallCallbackClient()
+{
+    if (callbackRef_ != nullptr && GetAdapter().GetEnv() != nullptr) {
+        napi_delete_reference(GetAdapter().GetEnv(), callbackRef_);
+    }
+}
+
+void FormUninstallCallbackClient::ProcessFormUninstall(const int64_t formId)
+{
+    if (!PostTask([this, formId]() {
+            InvokeWith(formId);
+        })) {
+        HILOG_ERROR("post formUninstall callback failed");
+    }
+}
+
+bool FormUninstallCallbackClient::IsStrictEqual(napi_value callback)
+{
+    bool isEqual = false;
+    napi_env env = GetAdapter().GetEnv();
+    if (env == nullptr) {
+        HILOG_ERROR("[%{public}s]null env", __FUNCTION__);
+        return false;
+    }
+    napi_value myCallback = nullptr;
+    napi_get_reference_value(env, callbackRef_, &myCallback);
+    napi_strict_equals(env, myCallback, callback, &isEqual);
+    HILOG_INFO("isStrictEqual = %{public}d", isEqual);
+    return isEqual;
+}
+
+void FormUninstallCallbackClient::InvokeWith(const int64_t formId)
+{
+    napi_env env = GetAdapter().GetEnv();
+    HILOG_DEBUG("task complete formId:%{public}" PRId64 ".", formId);
+    std::string formIdString = std::to_string(formId);
+    napi_value callbackValues;
+    napi_create_string_utf8(env, formIdString.c_str(), NAPI_AUTO_LENGTH, &callbackValues);
+    napi_value callResult;
+    napi_value myCallback = nullptr;
+    napi_get_reference_value(env, callbackRef_, &myCallback);
+    if (myCallback != nullptr) {
+        napi_call_function(env, nullptr, myCallback, ARGS_ONE, &callbackValues, &callResult);
+    }
+}
+
 std::map<napi_ref, std::shared_ptr<FormUninstallCallbackClient>> g_formUninstallCallbackMap {};
-std::mutex g_formUninstallCallbackMapMutex_;
+std::mutex g_formUninstallCallbackMapMutex;
 
 void FormUninstallCallback(const std::vector<int64_t> &formIds)
 {
     std::vector<std::shared_ptr<FormUninstallCallbackClient>> callbacks;
     {
-        std::lock_guard<std::mutex> lock(g_formUninstallCallbackMapMutex_);
+        std::lock_guard<std::mutex> lock(g_formUninstallCallbackMapMutex);
         for (auto &iter : g_formUninstallCallbackMap) {
             callbacks.push_back(iter.second);
         }
@@ -264,7 +279,7 @@ void FormUninstallCallback(const std::vector<int64_t> &formIds)
 bool AddFormUninstallCallback(napi_env env, napi_value callback)
 {
     HILOG_DEBUG("[%{public}s]start", __FUNCTION__);
-    std::lock_guard<std::mutex> lock(g_formUninstallCallbackMapMutex_);
+    std::lock_guard<std::mutex> lock(g_formUninstallCallbackMapMutex);
     for (auto &iter : g_formUninstallCallbackMap) {
         if (iter.second->IsStrictEqual(callback)) {
             HILOG_ERROR("[%{public}s]found equal callback", __FUNCTION__);
@@ -278,8 +293,8 @@ bool AddFormUninstallCallback(napi_env env, napi_value callback)
         HILOG_ERROR("[%{public}s]create reference failed", __FUNCTION__);
         return false;
     }
-    std::shared_ptr<FormUninstallCallbackClient> callbackClient = std::make_shared<FormUninstallCallbackClient>(env,
-        callbackRef);
+    std::shared_ptr<FormUninstallCallbackClient> callbackClient = std::make_shared<FormUninstallCallbackClient>(
+        NapiEnvAdapter(env), callbackRef);
 
     auto ret = g_formUninstallCallbackMap.emplace(callbackRef, callbackClient);
     if (!ret.second) {
@@ -293,7 +308,7 @@ bool DelFormUninstallCallback(napi_value callback)
 {
     HILOG_DEBUG("[%{public}s]start", __FUNCTION__);
     int32_t count = 0;
-    std::lock_guard<std::mutex> lock(g_formUninstallCallbackMapMutex_);
+    std::lock_guard<std::mutex> lock(g_formUninstallCallbackMapMutex);
     for (auto iter = g_formUninstallCallbackMap.begin(); iter != g_formUninstallCallbackMap.end();) {
         if (iter->second->IsStrictEqual(callback)) {
             HILOG_INFO("[%{public}s]found equal callback", __FUNCTION__);
@@ -309,9 +324,34 @@ bool DelFormUninstallCallback(napi_value callback)
 
 bool ClearFormUninstallCallback()
 {
-    std::lock_guard<std::mutex> lock(g_formUninstallCallbackMapMutex_);
+    std::lock_guard<std::mutex> lock(g_formUninstallCallbackMapMutex);
     g_formUninstallCallbackMap.clear();
     return true;
+}
+
+static napi_value CreateFormIdsArray(napi_env env, const std::vector<std::string> &formIds)
+{
+    napi_value arrayValue = nullptr;
+    if (napi_create_array_with_length(env, formIds.size(), &arrayValue) != napi_ok || arrayValue == nullptr) {
+        HILOG_ERROR("napi_create_array_with_length failed,size=%{public}zu", formIds.size());
+        return nullptr;
+    }
+
+    uint32_t index = 0;
+    for (const auto &formId : formIds) {
+        napi_value formIdStr = nullptr;
+        if (napi_create_string_utf8(env, formId.c_str(), NAPI_AUTO_LENGTH, &formIdStr) != napi_ok ||
+            formIdStr == nullptr) {
+            HILOG_ERROR("napi_create_string_utf8 failed for formId");
+            return nullptr;
+        }
+        if (napi_set_element(env, arrayValue, index, formIdStr) != napi_ok) {
+            HILOG_ERROR("napi_set_element failed at index=%{public}u", index);
+            return nullptr;
+        }
+        ++index;
+    }
+    return arrayValue;
 }
 
 class JsFormHost {
@@ -598,8 +638,9 @@ private:
             HILOG_ERROR("napi_get_array_length failed,input may not be an array");
             return false;
         }
-        if (nativeArrayLen > MAX_FORM_IDS_COUNT) {
-            HILOG_ERROR("array length %{public}u exceeds maximum %{public}u", nativeArrayLen, MAX_FORM_IDS_COUNT);
+        if (!FormParamValidator::CheckArraySize(nativeArrayLen)) {
+            HILOG_ERROR("array length %{public}u exceeds maximum %{public}d", nativeArrayLen,
+                Constants::MAX_FORM_IDS_SIZE);
             return false;
         }
         napi_value element = nullptr;
@@ -680,14 +721,18 @@ private:
         return true;
     }
 
+    static constexpr AppExecFwk::MethodSpec kAddFormSpec = {
+        "JsFormHost::OnAddForm",
+        AppExecFwk::EntryPolicy::ASYNC_WORKER
+    };
+
     napi_value OnAddForm(napi_env env, size_t argc, napi_value* argv)
     {
         HILOG_INFO("[%{public}s]call", __FUNCTION__);
 
         if (argc != ARGS_ONE) {
             HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "1");
-            return CreateJsUndefined(env);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "1");
         }
 
         Want want;
@@ -699,34 +744,29 @@ private:
 
         std::shared_ptr<AppExecFwk::RunningFormInfo> runningFormInfo =
             std::make_shared<AppExecFwk::RunningFormInfo>();
-        auto apiResult = std::make_shared<int32_t>();
-        NapiAsyncTask::ExecuteCallback execute = [want, runningFormInfo, ret = apiResult]() {
-            *ret = FormMgr::GetInstance().CreateForm(want, *runningFormInfo);
-        };
-
-        NapiAsyncTask::CompleteCallback complete = [runningFormInfo, ret = apiResult](napi_env env,
-            NapiAsyncTask &task, int32_t status) {
-            HILOG_INFO("ret:%{public}d,formId:%{public}" PRId64, *ret, runningFormInfo->formId);
-            if (*ret == ERR_OK) {
-                task.ResolveWithNoError(env, CreateRunningFormInfo(env, *runningFormInfo));
-            } else {
-                task.Reject(env, NapiFormUtil::CreateErrorByInternalErrorCode(env, *ret));
-            }
-        };
-
-        napi_value result = nullptr;
-        NapiAsyncTask::ScheduleWithDefaultQos("JsFormHost::OnAddForm",
-            env, CreateAsyncTaskWithLastParam(env, nullptr, std::move(execute), std::move(complete), &result));
-        return result;
+        napi_value lastParam = nullptr;
+        return NapiEntryFlow::AsyncWorker(kAddFormSpec, env, lastParam,
+            [want, runningFormInfo]() {
+                auto ret = FormMgr::GetInstance().CreateForm(want, *runningFormInfo);
+                HILOG_INFO("ret:%{public}d,formId:%{public}" PRId64, ret, runningFormInfo->formId);
+                return ret;
+            },
+            [runningFormInfo](napi_env env) -> napi_value {
+                return CreateRunningFormInfo(env, *runningFormInfo);
+            });
     }
+
+    static constexpr AppExecFwk::MethodSpec kDeleteFormSpec = {
+        "JsFormHost::OnDeleteForm",
+        AppExecFwk::EntryPolicy::ASYNC_WORKER
+    };
 
     napi_value OnDeleteForm(napi_env env, size_t argc, napi_value* argv)
     {
         HILOG_DEBUG("[%{public}s]call", __FUNCTION__);
-        if (argc > ARGS_TWO || argc < ARGS_ONE) {
-            HILOG_ERROR("OnDeleteForm invalid argc");
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "1 or 2");
-            return CreateJsUndefined(env);
+        if (argc < ARGS_ONE || argc > ARGS_TWO) {
+            HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "1 or 2");
         }
 
         decltype(argc) convertArgc = 0;
@@ -738,35 +778,26 @@ private:
         }
         convertArgc++;
 
-        auto apiResult = std::make_shared<int32_t>();
-        NapiAsyncTask::ExecuteCallback execute = [formId, ret = apiResult]() {
-            *ret = FormMgr::GetInstance().DeleteForm(formId, FormHostClient::GetInstance());
-        };
-
-        NapiAsyncTask::CompleteCallback complete = [formId, ret = apiResult](napi_env env,
-            NapiAsyncTask &task, int32_t status) {
-            HILOG_WARN("deleteForm ret:%{public}d,formId:%{public}" PRId64, *ret, formId);
-            if (*ret == ERR_OK) {
-                task.ResolveWithNoError(env, CreateJsUndefined(env));
-            } else {
-                task.Reject(env, NapiFormUtil::CreateErrorByInternalErrorCode(env, *ret));
-            }
-        };
-
         napi_value lastParam = (argc <= convertArgc) ? nullptr : argv[convertArgc];
-        napi_value result = nullptr;
-        NapiAsyncTask::ScheduleWithDefaultQos("JsFormHost::OnDeleteForm",
-            env, CreateAsyncTaskWithLastParam(env, lastParam, std::move(execute), std::move(complete), &result));
-        return result;
+        return NapiEntryFlow::AsyncWorker(kDeleteFormSpec, env, lastParam,
+            [formId]() {
+                auto ret = FormMgr::GetInstance().DeleteForm(formId, FormHostClient::GetInstance());
+                HILOG_WARN("deleteForm ret:%{public}d,formId:%{public}" PRId64, ret, formId);
+                return ret;
+            });
     }
+
+    static constexpr AppExecFwk::MethodSpec kRegisterFormHostServiceSpec = {
+        "JsFormHost::OnRegisterFormHostService",
+        AppExecFwk::EntryPolicy::ASYNC_WORKER
+    };
 
     napi_value OnRegisterFormHostService(napi_env env, size_t argc, napi_value *argv)
     {
         HILOG_INFO("[%{public}s]call", __FUNCTION__);
         if (argc < ARGS_ONE || argc > ARGS_TWO) {
-            HILOG_ERROR("OnRegisterFormHostService invalid argc");
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "1 or 2");
-            return CreateJsUndefined(env);
+            HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "1 or 2");
         }
         FormHostServiceInfo service;
         if (!ParseFormHostServiceInfo(env, argv[PARAM0], service)) {
@@ -775,32 +806,27 @@ private:
             return CreateJsUndefined(env);
         }
         auto registryId = std::make_shared<int64_t>();
-        auto retCode = std::make_shared<int32_t>();
-        NapiAsyncTask::ExecuteCallback execute = [service, registryId, retCode]() {
-            *retCode = FormMgr::GetInstance().RegisterFormHostService(service, *registryId);
-        };
-        NapiAsyncTask::CompleteCallback complete = [registryId, retCode](napi_env env,
-            NapiAsyncTask &task, int32_t status) {
-            if (*retCode == ERR_OK) {
-                task.ResolveWithNoError(env, CreateJsValue(env, std::to_string(*registryId)));
-            } else {
-                task.Reject(env, NapiFormUtil::CreateErrorByInternalErrorCode(env, *retCode));
-            }
-        };
         napi_value lastParam = (argc == ARGS_ONE) ? nullptr : argv[ARGS_ONE];
-        napi_value result = nullptr;
-        NapiAsyncTask::ScheduleWithDefaultQos("JsFormHost::OnRegisterFormHostService",
-            env, CreateAsyncTaskWithLastParam(env, lastParam, std::move(execute), std::move(complete), &result));
-        return result;
+        return NapiEntryFlow::AsyncWorker(kRegisterFormHostServiceSpec, env, lastParam,
+            [service, registryId]() {
+                return FormMgr::GetInstance().RegisterFormHostService(service, *registryId);
+            },
+            [registryId](napi_env env) -> napi_value {
+                return CreateJsValue(env, std::to_string(*registryId));
+            });
     }
+
+    static constexpr AppExecFwk::MethodSpec kUnregisterFormHostServiceSpec = {
+        "JsFormHost::OnUnregisterFormHostService",
+        AppExecFwk::EntryPolicy::ASYNC_WORKER
+    };
 
     napi_value OnUnregisterFormHostService(napi_env env, size_t argc, napi_value *argv)
     {
         HILOG_INFO("[%{public}s]call", __FUNCTION__);
         if (argc < ARGS_ONE || argc > ARGS_TWO) {
-            HILOG_ERROR("OnUnregisterFormHostService invalid argc");
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "1 or 2");
-            return CreateJsUndefined(env);
+            HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "1 or 2");
         }
         napi_valuetype valueType = napi_undefined;
         napi_typeof(env, argv[PARAM0], &valueType);
@@ -815,33 +841,25 @@ private:
             NapiFormUtil::ThrowParamError(env, "registryId must be a numeric string");
             return CreateJsUndefined(env);
         }
-        auto retCode = std::make_shared<int32_t>();
-        NapiAsyncTask::ExecuteCallback execute = [registryId, retCode]() {
-            *retCode = FormMgr::GetInstance().UnregisterFormHostService(registryId);
-        };
-        NapiAsyncTask::CompleteCallback complete = [retCode](napi_env env,
-            NapiAsyncTask &task, int32_t status) {
-            if (*retCode == ERR_OK) {
-                task.ResolveWithNoError(env, CreateJsUndefined(env));
-            } else {
-                task.Reject(env, NapiFormUtil::CreateErrorByInternalErrorCode(env, *retCode));
-            }
-        };
         napi_value lastParam = (argc == ARGS_ONE) ? nullptr : argv[ARGS_ONE];
-        napi_value result = nullptr;
-        NapiAsyncTask::ScheduleWithDefaultQos("JsFormHost::OnUnregisterFormHostService",
-            env, CreateAsyncTaskWithLastParam(env, lastParam, std::move(execute), std::move(complete), &result));
-        return result;
+        return NapiEntryFlow::AsyncWorker(kUnregisterFormHostServiceSpec, env, lastParam,
+            [registryId]() {
+                return FormMgr::GetInstance().UnregisterFormHostService(registryId);
+            });
     }
+
+    static constexpr AppExecFwk::MethodSpec kReleaseFormSpec = {
+        "JsFormHost::OnReleaseForm",
+        AppExecFwk::EntryPolicy::ASYNC_INLINE
+    };
 
     napi_value OnReleaseForm(napi_env env, size_t argc, napi_value* argv)
     {
         HILOG_DEBUG("[%{public}s]call", __FUNCTION__);
 
-        if (argc > ARGS_THREE || argc < ARGS_ONE) {
-            HILOG_ERROR("OnReleaseForm invalid argc");
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "1 or 2 or 3");
-            return CreateJsUndefined(env);
+        if (argc < ARGS_ONE || argc > ARGS_THREE) {
+            HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "1 or 2 or 3");
         }
 
         decltype(argc) convertArgc = 0;
@@ -863,31 +881,25 @@ private:
             convertArgc++;
         }
 
-        NapiAsyncTask::CompleteCallback complete = [formId, isReleaseCache]
-            (napi_env env, NapiAsyncTask &task, int32_t status) {
-            auto ret = FormMgr::GetInstance().ReleaseForm(formId, FormHostClient::GetInstance(), isReleaseCache);
-            if (ret == ERR_OK) {
-                task.ResolveWithNoError(env, CreateJsUndefined(env));
-            } else {
-                task.Reject(env, NapiFormUtil::CreateErrorByInternalErrorCode(env, ret));
-            }
-        };
-
         napi_value lastParam = (argc <= convertArgc) ? nullptr : argv[convertArgc];
-        napi_value result = nullptr;
-        NapiAsyncTask::ScheduleWithDefaultQos("JsFormHost::OnReleaseForm",
-            env, CreateAsyncTaskWithLastParam(env, lastParam, nullptr, std::move(complete), &result));
-        return result;
+        return NapiEntryFlow::AsyncInline(kReleaseFormSpec, env, lastParam,
+            [formId, isReleaseCache]() {
+                return FormMgr::GetInstance().ReleaseForm(formId, FormHostClient::GetInstance(), isReleaseCache);
+            });
     }
+
+    static constexpr AppExecFwk::MethodSpec kRequestFormSpec = {
+        "JsFormHost::OnRequestForm",
+        AppExecFwk::EntryPolicy::ASYNC_INLINE
+    };
 
     napi_value OnRequestForm(napi_env env, size_t argc, napi_value* argv)
     {
         HILOG_DEBUG("[%{public}s]call", __FUNCTION__);
 
-        if (argc > ARGS_TWO || argc < ARGS_ONE) {
+        if (argc < ARGS_ONE || argc > ARGS_TWO) {
             HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "1 or 2");
-            return CreateJsUndefined(env);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "1 or 2");
         }
 
         decltype(argc) convertArgc = 0;
@@ -899,31 +911,26 @@ private:
         }
         convertArgc++;
 
-        NapiAsyncTask::CompleteCallback complete = [formId](napi_env env, NapiAsyncTask &task, int32_t status) {
-            Want want;
-            auto ret = FormMgr::GetInstance().RequestForm(formId, FormHostClient::GetInstance(), want);
-            if (ret == ERR_OK) {
-                task.ResolveWithNoError(env, CreateJsUndefined(env));
-            } else {
-                task.Reject(env, NapiFormUtil::CreateErrorByInternalErrorCode(env, ret));
-            }
-        };
-
         napi_value lastParam = (argc <= convertArgc) ? nullptr : argv[convertArgc];
-        napi_value result = nullptr;
-        NapiAsyncTask::ScheduleWithDefaultQos("JsFormHost::OnRequestForm",
-            env, CreateAsyncTaskWithLastParam(env, lastParam, nullptr, std::move(complete), &result));
-        return result;
+        return NapiEntryFlow::AsyncInline(kRequestFormSpec, env, lastParam,
+            [formId]() {
+                Want want;
+                return FormMgr::GetInstance().RequestForm(formId, FormHostClient::GetInstance(), want);
+            });
     }
+
+    static constexpr AppExecFwk::MethodSpec kRequestFormWithParamsSpec = {
+        "JsFormHost::OnRequestFormWithParams",
+        AppExecFwk::EntryPolicy::ASYNC_INLINE
+    };
 
     napi_value OnRequestFormWithParams(napi_env env, size_t argc, napi_value* argv)
     {
         HILOG_DEBUG("[%{public}s]call", __FUNCTION__);
 
-        if (argc > ARGS_TWO || argc < ARGS_ONE) {
+        if (argc < ARGS_ONE || argc > ARGS_TWO) {
             HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "1 or 2");
-            return CreateJsUndefined(env);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "1 or 2");
         }
 
         decltype(argc) convertArgc = 0;
@@ -948,30 +955,25 @@ private:
         }
         convertArgc++;
 
-        NapiAsyncTask::CompleteCallback complete = [formId, want](napi_env env, NapiAsyncTask &task, int32_t status) {
-            auto ret = FormMgr::GetInstance().RequestForm(formId, FormHostClient::GetInstance(), want);
-            if (ret == ERR_OK) {
-                task.ResolveWithNoError(env, CreateJsUndefined(env));
-            } else {
-                task.Reject(env, NapiFormUtil::CreateErrorByInternalErrorCode(env, ret));
-            }
-        };
-
         napi_value lastParam = (argc <= convertArgc) ? nullptr : argv[convertArgc];
-        napi_value result = nullptr;
-        NapiAsyncTask::ScheduleWithDefaultQos("JsFormHost::OnRequestFormWithParams",
-            env, CreateAsyncTaskWithLastParam(env, lastParam, nullptr, std::move(complete), &result));
-        return result;
+        return NapiEntryFlow::AsyncInline(kRequestFormWithParamsSpec, env, lastParam,
+            [formId, want]() {
+                return FormMgr::GetInstance().RequestForm(formId, FormHostClient::GetInstance(), want);
+            });
     }
+
+    static constexpr AppExecFwk::MethodSpec kCastTempFormSpec = {
+        "JsFormHost::OnCastTempForm",
+        AppExecFwk::EntryPolicy::ASYNC_INLINE
+    };
 
     napi_value OnCastTempForm(napi_env env, size_t argc, napi_value* argv)
     {
         HILOG_DEBUG("[%{public}s]call", __FUNCTION__);
 
-        if (argc > ARGS_TWO || argc < ARGS_ONE) {
+        if (argc < ARGS_ONE || argc > ARGS_TWO) {
             HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "1 or 2");
-            return CreateJsUndefined(env);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "1 or 2");
         }
 
         decltype(argc) convertArgc = 0;
@@ -983,30 +985,25 @@ private:
         }
         convertArgc++;
 
-        NapiAsyncTask::CompleteCallback complete = [formId](napi_env env, NapiAsyncTask &task, int32_t status) {
-            auto ret = FormMgr::GetInstance().CastTempForm(formId, FormHostClient::GetInstance());
-            if (ret == ERR_OK) {
-                task.ResolveWithNoError(env, CreateJsUndefined(env));
-            } else {
-                task.Reject(env, NapiFormUtil::CreateErrorByInternalErrorCode(env, ret));
-            }
-        };
-
         napi_value lastParam = (argc <= convertArgc) ? nullptr : argv[convertArgc];
-        napi_value result = nullptr;
-        NapiAsyncTask::ScheduleWithDefaultQos("JsFormHost::OnCastTempForm",
-            env, CreateAsyncTaskWithLastParam(env, lastParam, nullptr, std::move(complete), &result));
-        return result;
+        return NapiEntryFlow::AsyncInline(kCastTempFormSpec, env, lastParam,
+            [formId]() {
+                return FormMgr::GetInstance().CastTempForm(formId, FormHostClient::GetInstance());
+            });
     }
+
+    static constexpr AppExecFwk::MethodSpec kNotifyVisibleFormsSpec = {
+        "JsFormHost::OnNotifyVisibleForms",
+        AppExecFwk::EntryPolicy::ASYNC_WORKER
+    };
 
     napi_value OnNotifyVisibleForms(napi_env env, size_t argc, napi_value* argv)
     {
         HILOG_DEBUG("[%{public}s]call", __FUNCTION__);
 
-        if (argc > ARGS_TWO || argc < ARGS_ONE) {
+        if (argc < ARGS_ONE || argc > ARGS_TWO) {
             HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "1 or 2");
-            return CreateJsUndefined(env);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "1 or 2");
         }
 
         decltype(argc) convertArgc = 0;
@@ -1018,35 +1015,26 @@ private:
         }
         convertArgc++;
 
-        auto apiResult = std::make_shared<int32_t>();
-        auto execute = [formIds, ret = apiResult]() {
-            *ret = FormMgr::GetInstance().NotifyWhetherVisibleForms(formIds, FormHostClient::GetInstance(),
-                Constants::FORM_VISIBLE);
-        };
-
-        auto complete = [ret = apiResult](napi_env env, NapiAsyncTask &task, int32_t status) {
-            if (*ret == ERR_OK) {
-                task.ResolveWithNoError(env, CreateJsUndefined(env));
-            } else {
-                task.Reject(env, NapiFormUtil::CreateErrorByInternalErrorCode(env, *ret));
-            }
-        };
-
         napi_value lastParam = (argc <= convertArgc) ? nullptr : argv[convertArgc];
-        napi_value result = nullptr;
-        NapiAsyncTask::ScheduleWithDefaultQos("JsFormHost::OnEnableFormsUpdate",
-            env, CreateAsyncTaskWithLastParam(env, lastParam, std::move(execute), std::move(complete), &result));
-        return result;
+        return NapiEntryFlow::AsyncWorker(kNotifyVisibleFormsSpec, env, lastParam,
+            [formIds]() {
+                return FormMgr::GetInstance().NotifyWhetherVisibleForms(formIds, FormHostClient::GetInstance(),
+                    Constants::FORM_VISIBLE);
+            });
     }
+
+    static constexpr AppExecFwk::MethodSpec kNotifyInvisibleFormsSpec = {
+        "JsFormHost::OnNotifyInvisibleForms",
+        AppExecFwk::EntryPolicy::ASYNC_WORKER
+    };
 
     napi_value OnNotifyInvisibleForms(napi_env env, size_t argc, napi_value* argv)
     {
         HILOG_DEBUG("[%{public}s]call", __FUNCTION__);
 
-        if (argc > ARGS_TWO || argc < ARGS_ONE) {
+        if (argc < ARGS_ONE || argc > ARGS_TWO) {
             HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "1 or 2");
-            return CreateJsUndefined(env);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "1 or 2");
         }
 
         decltype(argc) convertArgc = 0;
@@ -1058,35 +1046,26 @@ private:
         }
         convertArgc++;
 
-        auto apiResult = std::make_shared<int32_t>();
-        auto execute = [formIds, ret = apiResult]() {
-            *ret = FormMgr::GetInstance().NotifyWhetherVisibleForms(formIds, FormHostClient::GetInstance(),
-                Constants::FORM_INVISIBLE);
-        };
-
-        auto complete = [ret = apiResult](napi_env env, NapiAsyncTask &task, int32_t status) {
-            if (*ret == ERR_OK) {
-                task.ResolveWithNoError(env, CreateJsUndefined(env));
-            } else {
-                task.Reject(env, NapiFormUtil::CreateErrorByInternalErrorCode(env, *ret));
-            }
-        };
-
         napi_value lastParam = (argc <= convertArgc) ? nullptr : argv[convertArgc];
-        napi_value result = nullptr;
-        NapiAsyncTask::ScheduleWithDefaultQos("JsFormHost::OnEnableFormsUpdate",
-            env, CreateAsyncTaskWithLastParam(env, lastParam, std::move(execute), std::move(complete), &result));
-        return result;
+        return NapiEntryFlow::AsyncWorker(kNotifyInvisibleFormsSpec, env, lastParam,
+            [formIds]() {
+                return FormMgr::GetInstance().NotifyWhetherVisibleForms(formIds, FormHostClient::GetInstance(),
+                    Constants::FORM_INVISIBLE);
+            });
     }
+
+    static constexpr AppExecFwk::MethodSpec kEnableFormsUpdateSpec = {
+        "JsFormHost::OnEnableFormsUpdate",
+        AppExecFwk::EntryPolicy::ASYNC_INLINE
+    };
 
     napi_value OnEnableFormsUpdate(napi_env env, size_t argc, napi_value* argv)
     {
         HILOG_DEBUG("[%{public}s]call", __FUNCTION__);
 
-        if (argc > ARGS_TWO || argc < ARGS_ONE) {
+        if (argc < ARGS_ONE || argc > ARGS_TWO) {
             HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "1 or 2");
-            return CreateJsUndefined(env);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "1 or 2");
         }
 
         decltype(argc) convertArgc = 0;
@@ -1098,30 +1077,25 @@ private:
         }
         convertArgc++;
 
-        auto complete = [formIds](napi_env env, NapiAsyncTask &task, int32_t status) {
-            auto ret = FormMgr::GetInstance().LifecycleUpdate(formIds, FormHostClient::GetInstance(), true);
-            if (ret == ERR_OK) {
-                task.ResolveWithNoError(env, CreateJsUndefined(env));
-            } else {
-                task.Reject(env, NapiFormUtil::CreateErrorByInternalErrorCode(env, ret));
-            }
-        };
-
         napi_value lastParam = (argc <= convertArgc) ? nullptr : argv[convertArgc];
-        napi_value result = nullptr;
-        NapiAsyncTask::ScheduleWithDefaultQos("JsFormHost::OnEnableFormsUpdate",
-            env, CreateAsyncTaskWithLastParam(env, lastParam, nullptr, std::move(complete), &result));
-        return result;
+        return NapiEntryFlow::AsyncInline(kEnableFormsUpdateSpec, env, lastParam,
+            [formIds]() {
+                return FormMgr::GetInstance().LifecycleUpdate(formIds, FormHostClient::GetInstance(), true);
+            });
     }
+
+    static constexpr AppExecFwk::MethodSpec kDisableFormsUpdateSpec = {
+        "JsFormHost::OnDisableFormsUpdate",
+        AppExecFwk::EntryPolicy::ASYNC_INLINE
+    };
 
     napi_value OnDisableFormsUpdate(napi_env env, size_t argc, napi_value* argv)
     {
         HILOG_DEBUG("[%{public}s]call", __FUNCTION__);
 
-        if (argc > ARGS_TWO || argc < ARGS_ONE) {
+        if (argc < ARGS_ONE || argc > ARGS_TWO) {
             HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "1 or 2");
-            return CreateJsUndefined(env);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "1 or 2");
         }
 
         decltype(argc) convertArgc = 0;
@@ -1133,21 +1107,17 @@ private:
         }
         convertArgc++;
 
-        auto complete = [formIds = iFormIds](napi_env env, NapiAsyncTask &task, int32_t status) {
-            auto ret = FormMgr::GetInstance().LifecycleUpdate(formIds, FormHostClient::GetInstance(), false);
-            if (ret != ERR_OK) {
-                task.Reject(env, NapiFormUtil::CreateErrorByInternalErrorCode(env, ret));
-                return;
-            }
-            task.ResolveWithNoError(env, CreateJsUndefined(env));
-        };
-
         napi_value lastParam = (argc <= convertArgc) ? nullptr : argv[convertArgc];
-        napi_value result = nullptr;
-        NapiAsyncTask::ScheduleWithDefaultQos("JsFormHost::OnDisableFormsUpdate",
-            env, CreateAsyncTaskWithLastParam(env, lastParam, nullptr, std::move(complete), &result));
-        return result;
+        return NapiEntryFlow::AsyncInline(kDisableFormsUpdateSpec, env, lastParam,
+            [formIds = iFormIds]() {
+                return FormMgr::GetInstance().LifecycleUpdate(formIds, FormHostClient::GetInstance(), false);
+            });
     }
+
+    static constexpr AppExecFwk::MethodSpec kIsSystemReadySpec = {
+        "JsFormHost::OnIsSystemReady",
+        AppExecFwk::EntryPolicy::ASYNC_INLINE
+    };
 
     napi_value OnIsSystemReady(napi_env env, size_t argc, napi_value* argv)
     {
@@ -1159,38 +1129,30 @@ private:
             return CreateJsUndefined(env);
         }
 
-        if (argc > ARGS_ONE || argc < ARGS_ZERO) {
+        if (argc < ARGS_ZERO || argc > ARGS_ONE) {
             HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "0 or 1");
-            return CreateJsUndefined(env);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "0 or 1");
         }
 
-        auto complete = [](napi_env env, NapiAsyncTask &task, int32_t status) {
-            // Use original logic.
-            // Use the error code to return whether the function executed successfully.
-            auto ret = FormMgr::GetInstance().CheckFMSReady();
-            if (ret == ERR_OK) {
-                task.ResolveWithNoError(env, CreateJsUndefined(env));
-            } else {
-                task.Reject(env, NapiFormUtil::CreateErrorByInternalErrorCode(env, ret));
-            }
-        };
-
-        auto callback = (argc == ARGS_ZERO) ? nullptr : argv[PARAM0];
-        napi_value result = nullptr;
-        NapiAsyncTask::ScheduleWithDefaultQos("JsFormHost::OnIsSystemReady",
-            env, CreateAsyncTaskWithLastParam(env, callback, nullptr, std::move(complete), &result));
-        return result;
+        napi_value lastParam = (argc == ARGS_ZERO) ? nullptr : argv[PARAM0];
+        return NapiEntryFlow::AsyncInline(kIsSystemReadySpec, env, lastParam,
+            []() {
+                return FormMgr::GetInstance().CheckFMSReady();
+            });
     }
+
+    static constexpr AppExecFwk::MethodSpec kDeleteInvalidFormsSpec = {
+        "JsFormHost::OnDeleteInvalidForms",
+        AppExecFwk::EntryPolicy::ASYNC_INLINE
+    };
 
     napi_value OnDeleteInvalidForms(napi_env env, size_t argc, napi_value* argv)
     {
         HILOG_DEBUG("[%{public}s]call", __FUNCTION__);
 
-        if (argc > ARGS_TWO || argc < ARGS_ONE) {
+        if (argc < ARGS_ONE || argc > ARGS_TWO) {
             HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "1 or 2");
-            return CreateJsUndefined(env);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "1 or 2");
         }
 
         decltype(argc) convertArgc = 0;
@@ -1202,21 +1164,15 @@ private:
         }
         convertArgc++;
 
-        auto complete = [formIds](napi_env env, NapiAsyncTask &task, int32_t status) {
-            int32_t num;
-            auto ret = FormMgr::GetInstance().DeleteInvalidForms(formIds, FormHostClient::GetInstance(), num);
-            if (ret == ERR_OK) {
-                task.ResolveWithNoError(env, CreateJsValue(env, num));
-            } else {
-                task.Reject(env, NapiFormUtil::CreateErrorByInternalErrorCode(env, ret));
-            }
-        };
-
+        auto num = std::make_shared<int32_t>(0);
         napi_value lastParam = (argc <= convertArgc) ? nullptr : argv[convertArgc];
-        napi_value result = nullptr;
-        NapiAsyncTask::ScheduleWithDefaultQos("JsFormHost::OnEnableFormsUpdate",
-            env, CreateAsyncTaskWithLastParam(env, lastParam, nullptr, std::move(complete), &result));
-        return result;
+        return NapiEntryFlow::AsyncInline(kDeleteInvalidFormsSpec, env, lastParam,
+            [formIds, num]() {
+                return FormMgr::GetInstance().DeleteInvalidForms(formIds, FormHostClient::GetInstance(), *num);
+            },
+            [num](napi_env env) -> napi_value {
+                return CreateJsValue(env, *num);
+            });
     }
 
     void InnerAcquireFormState(
@@ -1225,7 +1181,7 @@ private:
         JsFormStateCallbackClient::AcquireFormStateTask &&task,
         const Want &want)
     {
-        auto formStateCallback = std::make_shared<JsFormStateCallbackClient>(std::move(task));
+        auto formStateCallback = std::make_shared<JsFormStateCallbackClient>(NapiEnvAdapter(env), std::move(task));
         FormHostClient::GetInstance()->AddFormState(formStateCallback, want);
         FormStateInfo stateInfo;
         auto result = FormMgr::GetInstance().AcquireFormState(want, FormHostClient::GetInstance(), stateInfo);
@@ -1240,9 +1196,9 @@ private:
     napi_value OnAcquireFormState(napi_env env, size_t argc, napi_value* argv)
     {
         HILOG_DEBUG("[%{public}s]call", __FUNCTION__);
-        if (argc > ARGS_TWO || argc < ARGS_ONE) {
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "1 or 2");
-            return CreateJsUndefined(env);
+        if (argc < ARGS_ONE || argc > ARGS_TWO) {
+            HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "1 or 2");
         }
 
         Want want;
@@ -1260,7 +1216,8 @@ private:
             AbilityRuntime::CreateAsyncTaskWithLastParam(env, lastParam, nullptr, nullptr, &result);
         std::shared_ptr<AbilityRuntime::NapiAsyncTask> asyncTask = std::move(uasyncTask);
 
-        JsFormStateCallbackClient::AcquireFormStateTask task = [env, asyncTask](int32_t state, Want want) {
+        JsFormStateCallbackClient::AcquireFormStateTask task =
+            [env, asyncTask](int32_t state, Want want) {
             HILOG_DEBUG("task complete state:%{public}d", state);
             napi_handle_scope scope = nullptr;
             napi_open_handle_scope(env, &scope);
@@ -1280,13 +1237,17 @@ private:
         return result;
     }
 
+    static constexpr AppExecFwk::MethodSpec kSetRouterProxySpec = {
+        "JsFormHost::OnSetRouterProxy",
+        AppExecFwk::EntryPolicy::ASYNC_WORKER
+    };
+
     napi_value OnSetRouterProxy(napi_env env, size_t argc, napi_value* argv)
     {
 #ifndef WATCH_API_DISABLE
-        if (argc > ARGS_THREE || argc < ARGS_TWO) {
+        if (argc < ARGS_TWO || argc > ARGS_THREE) {
             HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "2 or 3");
-            return CreateJsUndefined(env);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "2 or 3");
         }
         decltype(argc) convertArgc = 0;
 
@@ -1313,17 +1274,22 @@ private:
             return CreateJsUndefined(env);
         }
 
-        auto apiResult = std::make_shared<int32_t>();
-        auto execute = [formIds, ret = apiResult]() {
-            *ret = FormMgr::GetInstance().RegisterFormRouterProxy(formIds, JsFormRouterProxyMgr::GetInstance());
-        };
-        auto complete = CreateSetRouterProxyCompleteCallback(apiResult, refGuard, formIds);
-
         napi_value lastParam = (argc <= convertArgc) ? nullptr : argv[convertArgc];
-        napi_value result = nullptr;
-        NapiAsyncTask::ScheduleWithDefaultQos("NapiFormHost::OnSetRouterProxy",
-            env, CreateAsyncTaskWithLastParam(env, lastParam, std::move(execute), std::move(complete), &result));
-        return result;
+        return NapiEntryFlow::AsyncWorker(kSetRouterProxySpec, env, lastParam,
+            [formIds]() {
+                return FormMgr::GetInstance().RegisterFormRouterProxy(formIds, JsFormRouterProxyMgr::GetInstance());
+            },
+            // Register only after IPC success; up-front registration leaves a residual callback on failure.
+            [refGuard, formIds](napi_env env) -> napi_value {
+                napi_value callback = nullptr;
+                if (napi_get_reference_value(env, refGuard->GetRef(), &callback) != napi_ok || callback == nullptr) {
+                    HILOG_ERROR("[%{public}s]napi_get_reference_value failed", __FUNCTION__);
+                    // nullptr maps to Reject(ERR_COMMON) in NapiEntryFlow::AsyncWorker (legacy parity).
+                    return nullptr;
+                }
+                JsFormRouterProxyMgr::GetInstance()->AddFormRouterProxyCallback(env, callback, formIds);
+                return CreateJsUndefined(env);
+            });
 #else
         return nullptr;
 #endif
@@ -1360,36 +1326,18 @@ private:
         return std::make_shared<CallbackRefGuard>(env, callbackRef);
     }
 
-    NapiAsyncTask::CompleteCallback CreateSetRouterProxyCompleteCallback(std::shared_ptr<int32_t> ret,
-        std::shared_ptr<CallbackRefGuard> refGuard, const std::vector<int64_t> &formIds)
-    {
-        return [ret, refGuard, formIdsCopy = formIds](napi_env env, NapiAsyncTask &task,
-            int32_t status) {
-            // Register only after IPC success; up-front registration leaves a residual callback on failure.
-            if (*ret == ERR_OK) {
-                napi_value callback = nullptr;
-                if (napi_get_reference_value(env, refGuard->GetRef(), &callback) != napi_ok || callback == nullptr) {
-                    HILOG_ERROR("[%{public}s]napi_get_reference_value failed", __FUNCTION__);
-                    task.Reject(env, NapiFormUtil::CreateErrorByInternalErrorCode(env,
-                        ERR_APPEXECFWK_FORM_COMMON_CODE));
-                } else {
-                    JsFormRouterProxyMgr::GetInstance()->AddFormRouterProxyCallback(env, callback, formIdsCopy);
-                    task.ResolveWithNoError(env, CreateJsUndefined(env));
-                }
-            } else {
-                task.Reject(env, NapiFormUtil::CreateErrorByInternalErrorCode(env, *ret));
-            }
-        };
-    }
+    static constexpr AppExecFwk::MethodSpec kClearRouterProxySpec = {
+        "JsFormHost::OnClearRouterProxy",
+        AppExecFwk::EntryPolicy::ASYNC_WORKER
+    };
 
     napi_value OnClearRouterProxy(napi_env env, size_t argc, napi_value* argv)
     {
 #ifndef WATCH_API_DISABLE
         // Check the number of input parameters.
-        if (argc > ARGS_TWO || argc < ARGS_ONE) {
+        if (argc < ARGS_ONE || argc > ARGS_TWO) {
             HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "1 or 2");
-            return CreateJsUndefined(env);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "1 or 2");
         }
         decltype(argc) convertArgc = 0;
 
@@ -1402,25 +1350,13 @@ private:
         }
         convertArgc++;
 
-        auto apiResult = std::make_shared<int32_t>();
         JsFormRouterProxyMgr::GetInstance()->RemoveFormRouterProxyCallback(formIds);
-        auto execute = [formIds, ret = apiResult]() {
-            *ret = FormMgr::GetInstance().UnregisterFormRouterProxy(formIds);
-        };
 
-        NapiAsyncTask::CompleteCallback complete =
-            [ret = apiResult](napi_env env, NapiAsyncTask &task, int32_t status) {
-                if (*ret == ERR_OK) {
-                    task.ResolveWithNoError(env, CreateJsUndefined(env));
-                } else {
-                    task.Reject(env, NapiFormUtil::CreateErrorByInternalErrorCode(env, *ret));
-                }
-            };
         napi_value lastParam = (argc <= convertArgc) ? nullptr : argv[convertArgc];
-        napi_value result = nullptr;
-        NapiAsyncTask::ScheduleWithDefaultQos("NapiFormHost::OnClearRouterProxy",
-            env, CreateAsyncTaskWithLastParam(env, lastParam, std::move(execute), std::move(complete), &result));
-        return result;
+        return NapiEntryFlow::AsyncWorker(kClearRouterProxySpec, env, lastParam,
+            [formIds]() {
+                return FormMgr::GetInstance().UnregisterFormRouterProxy(formIds);
+            });
 #else
         return nullptr;
 #endif
@@ -1438,8 +1374,7 @@ private:
         // Check the number of input parameters.
         if (argc != ARGS_TWO) {
             HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "2");
-            return CreateJsUndefined(env);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "2");
         }
 
         std::string type;
@@ -1500,10 +1435,9 @@ private:
         }
 
         // Check the number of input parameters.
-        if (argc > ARGS_TWO || argc < ARGS_ONE) {
+        if (argc < ARGS_ONE || argc > ARGS_TWO) {
             HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "1 or 2");
-            return CreateJsUndefined(env);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "1 or 2");
         }
 
         // Check the type of the PARAM0 and convert it to string.
@@ -1549,14 +1483,18 @@ private:
         return CreateJsUndefined(env);
     }
 
+    static constexpr AppExecFwk::MethodSpec kNotifyFormsVisibleSpec = {
+        "JsFormHost::OnNotifyFormsVisible",
+        AppExecFwk::EntryPolicy::ASYNC_INLINE
+    };
+
     napi_value OnNotifyFormsVisible(napi_env env, size_t argc, napi_value* argv)
     {
         HILOG_DEBUG("[%{public}s]call", __FUNCTION__);
 
-        if (argc > ARGS_THREE || argc < ARGS_TWO) {
+        if (argc < ARGS_TWO || argc > ARGS_THREE) {
             HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "2 or 3");
-            return CreateJsUndefined(env);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "2 or 3");
         }
 
         decltype(argc) convertArgc = 0;
@@ -1576,31 +1514,25 @@ private:
         }
         convertArgc++;
 
-        auto complete = [formIds, isVisible](napi_env env, NapiAsyncTask &task, int32_t status) {
-            auto ret = FormMgr::GetInstance().NotifyFormsVisible(formIds, isVisible,
-                FormHostClient::GetInstance());
-            if (ret == ERR_OK) {
-                task.ResolveWithNoError(env, CreateJsUndefined(env));
-            } else {
-                task.Reject(env, NapiFormUtil::CreateErrorByInternalErrorCode(env, ret));
-            }
-        };
-
         napi_value lastParam = (argc <= convertArgc) ? nullptr : argv[convertArgc];
-        napi_value result = nullptr;
-        NapiAsyncTask::ScheduleWithDefaultQos("JsFormHost::OnNotifyFormsVisible",
-            env, CreateAsyncTaskWithLastParam(env, lastParam, nullptr, std::move(complete), &result));
-        return result;
+        return NapiEntryFlow::AsyncInline(kNotifyFormsVisibleSpec, env, lastParam,
+            [formIds, isVisible]() {
+                return FormMgr::GetInstance().NotifyFormsVisible(formIds, isVisible, FormHostClient::GetInstance());
+            });
     }
+
+    static constexpr AppExecFwk::MethodSpec kNotifyFormsEnableUpdateSpec = {
+        "JsFormHost::OnNotifyFormsEnableUpdate",
+        AppExecFwk::EntryPolicy::ASYNC_INLINE
+    };
 
     napi_value OnNotifyFormsEnableUpdate(napi_env env, size_t argc, napi_value* argv)
     {
         HILOG_DEBUG("[%{public}s]call", __FUNCTION__);
 
-        if (argc > ARGS_THREE || argc < ARGS_TWO) {
+        if (argc < ARGS_TWO || argc > ARGS_THREE) {
             HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "2 or 3");
-            return CreateJsUndefined(env);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "2 or 3");
         }
 
         decltype(argc) convertArgc = 0;
@@ -1620,50 +1552,42 @@ private:
         }
         convertArgc++;
 
-        auto complete = [formIds, isEnableUpdate](napi_env env, NapiAsyncTask &task, int32_t status) {
-            auto ret = FormMgr::GetInstance().NotifyFormsEnableUpdate(formIds, isEnableUpdate,
-                FormHostClient::GetInstance());
-            if (ret == ERR_OK) {
-                task.ResolveWithNoError(env, CreateJsUndefined(env));
-            } else {
-                task.Reject(env, NapiFormUtil::CreateErrorByInternalErrorCode(env, ret));
-            }
-        };
-
         napi_value lastParam = (argc <= convertArgc) ? nullptr : argv[convertArgc];
-        napi_value result = nullptr;
-        NapiAsyncTask::ScheduleWithDefaultQos("JsFormHost::OnNotifyFormsVisible",
-            env, CreateAsyncTaskWithLastParam(env, lastParam, nullptr, std::move(complete), &result));
-        return result;
+        return NapiEntryFlow::AsyncInline(kNotifyFormsEnableUpdateSpec, env, lastParam,
+            [formIds, isEnableUpdate]() {
+                return FormMgr::GetInstance().NotifyFormsEnableUpdate(formIds, isEnableUpdate,
+                    FormHostClient::GetInstance());
+            });
     }
+
+    static constexpr AppExecFwk::MethodSpec kGetAllFormsInfoSpec = {
+        "JsFormHost::OnGetAllFormsInfo",
+        AppExecFwk::EntryPolicy::ASYNC_WORKER
+    };
 
     napi_value OnGetAllFormsInfo(napi_env env, size_t argc, napi_value* argv)
     {
         HILOG_DEBUG("[%{public}s]call", __FUNCTION__);
-        if (argc > ARGS_ONE || argc < ARGS_ZERO) {
+        if (argc < ARGS_ZERO || argc > ARGS_ONE) {
             HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "0 or 1");
-            return CreateJsUndefined(env);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "0 or 1");
         }
 
-        auto errCodeVal = std::make_shared<int32_t>(0);
         auto formInfoList = std::make_shared<std::vector<FormInfo>>();
-        NapiAsyncTask::ExecuteCallback execute = [formInfos = formInfoList, errCode = errCodeVal]() {
-            if (formInfos == nullptr || errCode == nullptr) {
-                HILOG_ERROR("[%{public}s]invalid param", __FUNCTION__);
-                return;
-            }
-            *errCode = FormMgr::GetInstance().GetAllFormsInfo(*formInfos);
-        };
-
-        NapiAsyncTask::CompleteCallback complete = CreateFormInfosCompleteCallback(errCodeVal, formInfoList);
-
-        auto callback = (argc == ARGS_ZERO) ? nullptr : argv[PARAM0];
-        napi_value result = nullptr;
-        NapiAsyncTask::ScheduleWithDefaultQos("JsFormHost::OnGetAllFormsInfo",
-            env, CreateAsyncTaskWithLastParam(env, callback, std::move(execute), std::move(complete), &result));
-        return result;
+        napi_value lastParam = (argc == ARGS_ZERO) ? nullptr : argv[PARAM0];
+        return NapiEntryFlow::AsyncWorker(kGetAllFormsInfoSpec, env, lastParam,
+            [formInfoList]() {
+                return FormMgr::GetInstance().GetAllFormsInfo(*formInfoList);
+            },
+            [formInfoList](napi_env env) -> napi_value {
+                return CreateFormInfos(env, *formInfoList);
+            });
     }
+
+    static constexpr AppExecFwk::MethodSpec kGetAllTemplateFormsInfoSpec = {
+        "JsFormHost::OnGetAllTemplateFormsInfo",
+        AppExecFwk::EntryPolicy::ASYNC_WORKER
+    };
 
     napi_value OnGetAllTemplateFormsInfo(napi_env env, size_t argc, napi_value* argv)
     {
@@ -1673,33 +1597,25 @@ private:
             NapiFormUtil::ThrowByExternalErrorCode(env, ERR_FORM_EXTERNAL_NOT_SYSTEM_APP);
             return CreateJsUndefined(env);
         }
-        if (argc > ARGS_ONE || argc < ARGS_ZERO) {
+        if (argc < ARGS_ZERO || argc > ARGS_ONE) {
             HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "0 or 1");
-            return CreateJsUndefined(env);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "0 or 1");
         }
 
-        auto errCodeVal = std::make_shared<int32_t>(0);
         auto formInfoList = std::make_shared<std::vector<FormInfo>>();
-        NapiAsyncTask::ExecuteCallback execute = [formInfos = formInfoList, errCode = errCodeVal]() {
-            if (formInfos == nullptr || errCode == nullptr) {
-                HILOG_ERROR("[%{public}s]invalid param", __FUNCTION__);
-                return;
-            }
-            *errCode = FormMgr::GetInstance().GetAllTemplateFormsInfo(*formInfos);
-            if (*errCode != ERR_OK && *errCode != ERR_APPEXECFWK_FORM_PERMISSION_DENY_BUNDLE &&
-                *errCode != ERR_APPEXECFWK_FORM_PERMISSION_DENY_SYS) {
-                *errCode = ERR_APPEXECFWK_TEMPLATE_FORM_IPC_CONNECTION_FAILED;
-            }
-        };
-
-        NapiAsyncTask::CompleteCallback complete = CreateFormInfosCompleteCallback(errCodeVal, formInfoList);
-
-        auto callback = (argc == ARGS_ZERO) ? nullptr : argv[PARAM0];
-        napi_value result = nullptr;
-        NapiAsyncTask::ScheduleWithDefaultQos("JsFormHost::OnGetAllTemplateFormsInfo",
-            env, CreateAsyncTaskWithLastParam(env, callback, std::move(execute), std::move(complete), &result));
-        return result;
+        napi_value lastParam = (argc == ARGS_ZERO) ? nullptr : argv[PARAM0];
+        return NapiEntryFlow::AsyncWorker(kGetAllTemplateFormsInfoSpec, env, lastParam,
+            [formInfoList]() {
+                auto ret = FormMgr::GetInstance().GetAllTemplateFormsInfo(*formInfoList);
+                if (ret != ERR_OK && ret != ERR_APPEXECFWK_FORM_PERMISSION_DENY_BUNDLE &&
+                    ret != ERR_APPEXECFWK_FORM_PERMISSION_DENY_SYS) {
+                    ret = ERR_APPEXECFWK_TEMPLATE_FORM_IPC_CONNECTION_FAILED;
+                }
+                return ret;
+            },
+            [formInfoList](napi_env env) -> napi_value {
+                return CreateFormInfos(env, *formInfoList);
+            });
     }
 
     napi_value GetFormsInfoByFilter(napi_env env, size_t argc, napi_value* argv)
@@ -1707,8 +1623,7 @@ private:
         HILOG_INFO("[%{public}s]call", __FUNCTION__);
         if (argc != ARGS_ONE) {
             HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "1");
-            return CreateJsUndefined(env);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "1");
         }
 
         decltype(argc) convertArgc = 0;
@@ -1772,15 +1687,19 @@ private:
         return true;
     }
 
+    static constexpr AppExecFwk::MethodSpec kGetFormsInfoSpec = {
+        "JsFormHost::OnGetFormsInfo",
+        AppExecFwk::EntryPolicy::ASYNC_WORKER
+    };
+
     napi_value OnGetFormsInfo(napi_env env, size_t argc, napi_value* argv)
     {
         if (argc == ARGS_ONE && IsTypeForNapiValue(env, argv[PARAM0], napi_object)) {
             return GetFormsInfoByFilter(env, argc, argv);
         }
-        if (argc > ARGS_THREE || argc < ARGS_ONE) {
+        if (argc < ARGS_ONE || argc > ARGS_THREE) {
             HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "1 or 2 or 3");
-            return CreateJsUndefined(env);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "1 or 2 or 3");
         }
         decltype(argc) convertArgc = 0;
         std::string bName("");
@@ -1800,30 +1719,28 @@ private:
             convertArgc++;
         }
 
-        auto errCodeVal = std::make_shared<int32_t>(0);
         auto formInfoList = std::make_shared<std::vector<FormInfo>>();
-        NapiAsyncTask::ExecuteCallback execute = [bName, mName, convertArgc, formInfos = formInfoList,
-            errCode = errCodeVal]() {
-            if (formInfos == nullptr || errCode == nullptr) {
-                HILOG_ERROR("[%{public}s]invalid param", __FUNCTION__);
-                return;
-            }
-            std::string bundleName(bName);
-            std::string moduleName(mName);
-            if (convertArgc == ARGS_ONE) {
-                *errCode = FormMgr::GetInstance().GetFormsInfoByApp(bundleName, *formInfos);
-            } else {
-                *errCode = FormMgr::GetInstance().GetFormsInfoByModule(bundleName, moduleName, *formInfos);
-            }
-        };
-
-        NapiAsyncTask::CompleteCallback complete = CreateFormInfosCompleteCallback(errCodeVal, formInfoList);
-        napi_value result = nullptr;
         napi_value lastParam = (argc <= convertArgc) ? nullptr : argv[convertArgc];
-        NapiAsyncTask::ScheduleWithDefaultQos("JsFormHost::OnGetFormsInfo",
-            env, CreateAsyncTaskWithLastParam(env, lastParam, std::move(execute), std::move(complete), &result));
-        return result;
+        return NapiEntryFlow::AsyncWorker(kGetFormsInfoSpec, env, lastParam,
+            [bName, mName, convertArgc, formInfoList]() {
+                // GetFormsInfoBy* take non-const string refs; value captures are const here.
+                std::string bundleName(bName);
+                std::string moduleName(mName);
+                if (convertArgc == ARGS_ONE) {
+                    return FormMgr::GetInstance().GetFormsInfoByApp(bundleName, *formInfoList);
+                } else {
+                    return FormMgr::GetInstance().GetFormsInfoByModule(bundleName, moduleName, *formInfoList);
+                }
+            },
+            [formInfoList](napi_env env) -> napi_value {
+                return CreateFormInfos(env, *formInfoList);
+            });
     }
+
+    static constexpr AppExecFwk::MethodSpec kGetTemplateFormsInfoSpec = {
+        "JsFormHost::OnGetTemplateFormsInfo",
+        AppExecFwk::EntryPolicy::ASYNC_WORKER
+    };
 
     napi_value OnGetTemplateFormsInfo(napi_env env, size_t argc, napi_value* argv)
     {
@@ -1832,10 +1749,9 @@ private:
             NapiFormUtil::ThrowByExternalErrorCode(env, ERR_FORM_EXTERNAL_NOT_SYSTEM_APP);
             return CreateJsUndefined(env);
         }
-        if (argc > ARGS_THREE || argc < ARGS_ONE) {
+        if (argc < ARGS_ONE || argc > ARGS_THREE) {
             HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "1 or 2 or 3");
-            return CreateJsUndefined(env);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "1 or 2 or 3");
         }
         decltype(argc) convertArgc = 0;
         std::string bName("");
@@ -1855,28 +1771,22 @@ private:
             convertArgc++;
         }
 
-        auto errCodeVal = std::make_shared<int32_t>(0);
         auto formInfoList = std::make_shared<std::vector<FormInfo>>();
-        NapiAsyncTask::ExecuteCallback execute = [bName, mName, convertArgc, formInfos = formInfoList,
-            errCode = errCodeVal]() {
-            if (formInfos == nullptr || errCode == nullptr) {
-                HILOG_ERROR("[%{public}s]invalid param", __FUNCTION__);
-                return;
-            }
-            *errCode = convertArgc == ARGS_ONE ? FormMgr::GetInstance().GetTemplateFormsInfoByApp(bName, *formInfos) :
-                FormMgr::GetInstance().GetTemplateFormsInfoByModule(bName, mName, *formInfos);
-            if (*errCode != ERR_OK && *errCode != ERR_APPEXECFWK_FORM_PERMISSION_DENY_BUNDLE &&
-                *errCode != ERR_APPEXECFWK_FORM_PERMISSION_DENY_SYS) {
-                *errCode = ERR_APPEXECFWK_TEMPLATE_FORM_IPC_CONNECTION_FAILED;
-            }
-        };
-
-        NapiAsyncTask::CompleteCallback complete = CreateFormInfosCompleteCallback(errCodeVal, formInfoList);
-        napi_value result = nullptr;
         napi_value lastParam = (argc <= convertArgc) ? nullptr : argv[convertArgc];
-        NapiAsyncTask::ScheduleWithDefaultQos("JsFormHost::OnGetTemplateFormsInfo",
-            env, CreateAsyncTaskWithLastParam(env, lastParam, std::move(execute), std::move(complete), &result));
-        return result;
+        return NapiEntryFlow::AsyncWorker(kGetTemplateFormsInfoSpec, env, lastParam,
+            [bName, mName, convertArgc, formInfoList]() {
+                auto ret = convertArgc == ARGS_ONE ?
+                    FormMgr::GetInstance().GetTemplateFormsInfoByApp(bName, *formInfoList) :
+                    FormMgr::GetInstance().GetTemplateFormsInfoByModule(bName, mName, *formInfoList);
+                if (ret != ERR_OK && ret != ERR_APPEXECFWK_FORM_PERMISSION_DENY_BUNDLE &&
+                    ret != ERR_APPEXECFWK_FORM_PERMISSION_DENY_SYS) {
+                    ret = ERR_APPEXECFWK_TEMPLATE_FORM_IPC_CONNECTION_FAILED;
+                }
+                return ret;
+            },
+            [formInfoList](napi_env env) -> napi_value {
+                return CreateFormInfos(env, *formInfoList);
+            });
     }
 
     NapiAsyncTask::CompleteCallback CreateFormInfosCompleteCallback(std::shared_ptr<int32_t> errCodeVal,
@@ -1900,7 +1810,7 @@ private:
     void InnerShareForm(napi_env env, const std::shared_ptr<AbilityRuntime::NapiAsyncTask> &asyncTask,
         ShareFormCallBackClient::ShareFormTask &&task, int64_t formId, const std::string &remoteDeviceId)
     {
-        auto shareFormCallback = std::make_shared<ShareFormCallBackClient>(std::move(task));
+        auto shareFormCallback = std::make_shared<ShareFormCallBackClient>(NapiEnvAdapter(env), std::move(task));
         int64_t requestCode = GenerateRequestCode();
         FormHostClient::GetInstance()->AddShareFormCallback(shareFormCallback, requestCode);
 
@@ -1916,7 +1826,7 @@ private:
     void InnerAcquireFormData(napi_env env, const std::shared_ptr<AbilityRuntime::NapiAsyncTask> &asyncTask,
        JsFormDataCallbackClient::AcquireFormDataTask &&task, int64_t formId)
     {
-        auto formDataCallbackClient = std::make_shared<JsFormDataCallbackClient>(std::move(task));
+        auto formDataCallbackClient = std::make_shared<JsFormDataCallbackClient>(NapiEnvAdapter(env), std::move(task));
         int64_t requestCode = GenerateRequestCode();
         FormHostClient::GetInstance()->AddAcqiureFormDataCallback(formDataCallbackClient, requestCode);
 
@@ -1933,10 +1843,9 @@ private:
     {
         FormHistogramUtils::ReportHistogramBoolean("Form.Host.shareForm", HISTOGRAM_BOOLEAN_SAMPLE);
         HILOG_DEBUG("[%{public}s]call", __FUNCTION__);
-        if (argc > ARGS_THREE || argc < ARGS_TWO) {
+        if (argc < ARGS_TWO || argc > ARGS_THREE) {
             HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "2 or 3");
-            return CreateJsUndefined(env);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "2 or 3");
         }
 
         decltype(argc) convertArgc = 0;
@@ -1990,10 +1899,9 @@ private:
     {
 #ifndef WATCH_API_DISABLE
         HILOG_DEBUG("[%{public}s]call", __FUNCTION__);
-        if (argc > ARGS_TWO || argc < ARGS_ONE) {
+        if (argc < ARGS_ONE || argc > ARGS_TWO) {
             HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "1 or 2");
-            return CreateJsUndefined(env);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "1 or 2");
         }
 
         // The promise form has only one parameters
@@ -2012,7 +1920,8 @@ private:
             AbilityRuntime::CreateAsyncTaskWithLastParam(env, lastParam, nullptr, nullptr, &result);
         std::shared_ptr<AbilityRuntime::NapiAsyncTask> asyncTask = std::move(uasyncTask);
 
-        JsFormDataCallbackClient::AcquireFormDataTask task = [env, asyncTask](AAFwk::WantParams data) {
+        JsFormDataCallbackClient::AcquireFormDataTask task =
+            [env, asyncTask](AAFwk::WantParams data) {
             HILOG_DEBUG("task complete form data");
             napi_handle_scope scope = nullptr;
             napi_open_handle_scope(env, &scope);
@@ -2036,14 +1945,18 @@ private:
 #endif
     }
 
+    static constexpr AppExecFwk::MethodSpec kNotifyFormsPrivacyProtectedSpec = {
+        "JsFormHost::OnNotifyFormsPrivacyProtected",
+        AppExecFwk::EntryPolicy::ASYNC_INLINE
+    };
+
     napi_value OnNotifyFormsPrivacyProtected(napi_env env, size_t argc, napi_value* argv)
     {
         FormHistogramUtils::ReportHistogramBoolean("Form.Host.notifyFormsPrivacyProtected", HISTOGRAM_BOOLEAN_SAMPLE);
         HILOG_INFO("[%{public}s]call", __FUNCTION__);
-        if (argc > ARGS_THREE || argc < ARGS_TWO) {
+        if (argc < ARGS_TWO || argc > ARGS_THREE) {
             HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "2 or 3");
-            return CreateJsUndefined(env);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "2 or 3");
         }
 
         decltype(argc) convertArgc = 0;
@@ -2069,23 +1982,18 @@ private:
         }
         convertArgc++;
 
-        NapiAsyncTask::CompleteCallback complete =
-            [formIds, isProtected](napi_env env, NapiAsyncTask &task, int32_t status) {
-                auto ret = FormMgr::GetInstance().NotifyFormsPrivacyProtected(formIds,
-                    isProtected, FormHostClient::GetInstance());
-                if (ret == ERR_OK) {
-                    task.ResolveWithNoError(env, CreateJsUndefined(env));
-                } else {
-                    task.Reject(env, NapiFormUtil::CreateErrorByInternalErrorCode(env, ret));
-                }
-            };
-
         napi_value lastParam = (argc <= convertArgc) ? nullptr : argv[convertArgc];
-        napi_value result = nullptr;
-        NapiAsyncTask::ScheduleWithDefaultQos("NapiFormHost::OnNotifyFormsPrivacyProtected",
-            env, CreateAsyncTaskWithLastParam(env, lastParam, nullptr, std::move(complete), &result));
-        return result;
+        return NapiEntryFlow::AsyncInline(kNotifyFormsPrivacyProtectedSpec, env, lastParam,
+            [formIds, isProtected]() {
+                return FormMgr::GetInstance().NotifyFormsPrivacyProtected(formIds,
+                    isProtected, FormHostClient::GetInstance());
+            });
     }
+
+    static constexpr AppExecFwk::MethodSpec kSetFormsRecyclableSpec = {
+        "JsFormHost::OnSetFormsRecyclable",
+        AppExecFwk::EntryPolicy::ASYNC_INLINE
+    };
 
     napi_value OnSetFormsRecyclable(napi_env env, size_t argc, napi_value *argv)
     {
@@ -2093,8 +2001,7 @@ private:
         HILOG_DEBUG("[%{public}s]call", __FUNCTION__);
         if (argc < ARGS_ONE || argc > ARGS_TWO) {
             HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "1 or 2");
-            return CreateJsUndefined(env);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "1 or 2");
         }
 
         decltype(argc) convertArgc = 0;
@@ -2106,32 +2013,27 @@ private:
         }
         convertArgc++;
 
-        NapiAsyncTask::CompleteCallback complete = [formIds](napi_env env, NapiAsyncTask &task, int32_t status) {
-            auto ret = FormMgr::GetInstance().SetFormsRecyclable(formIds);
-            if (ret == ERR_OK) {
-                task.ResolveWithNoError(env, CreateJsUndefined(env));
-            } else {
-                task.Reject(env, NapiFormUtil::CreateErrorByInternalErrorCode(env, ret));
-            }
-        };
-
         napi_value lastParam = (argc <= convertArgc) ? nullptr : argv[convertArgc];
-        napi_value result = nullptr;
-        NapiAsyncTask::ScheduleWithDefaultQos("JsFormHost::OnSetFormsRecyclable",
-            env, CreateAsyncTaskWithLastParam(env, lastParam, nullptr, std::move(complete), &result));
-        return result;
+        return NapiEntryFlow::AsyncInline(kSetFormsRecyclableSpec, env, lastParam,
+            [formIds]() {
+                return FormMgr::GetInstance().SetFormsRecyclable(formIds);
+            });
 #else
         return nullptr;
 #endif
     }
+
+    static constexpr AppExecFwk::MethodSpec kRecoverFormsSpec = {
+        "JsFormHost::OnRecoverForms",
+        AppExecFwk::EntryPolicy::ASYNC_WORKER
+    };
 
     napi_value OnRecoverForms(napi_env env, size_t argc, napi_value *argv)
     {
         HILOG_DEBUG("[%{public}s]call", __FUNCTION__);
         if (argc < ARGS_ONE || argc > ARGS_TWO) {
             HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "1 or 2");
-            return CreateJsUndefined(env);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "1 or 2");
         }
 
         decltype(argc) convertArgc = 0;
@@ -2143,35 +2045,25 @@ private:
         }
         convertArgc++;
 
-        auto apiResult = std::make_shared<int32_t>();
-        NapiAsyncTask::ExecuteCallback execute = [formIds, ret = apiResult]() {
-            Want want;
-            *ret = FormMgr::GetInstance().RecoverForms(formIds, want);
-        };
-
-        NapiAsyncTask::CompleteCallback complete =
-            [ret = apiResult](napi_env env, NapiAsyncTask &task, int32_t status) {
-            if (*ret == ERR_OK) {
-                task.ResolveWithNoError(env, CreateJsUndefined(env));
-            } else {
-                task.Reject(env, NapiFormUtil::CreateErrorByInternalErrorCode(env, *ret));
-            }
-        };
-
         napi_value lastParam = (argc <= convertArgc) ? nullptr : argv[convertArgc];
-        napi_value result = nullptr;
-        NapiAsyncTask::ScheduleWithDefaultQos("JsFormHost::OnRecoverForms",
-            env, CreateAsyncTaskWithLastParam(env, lastParam, std::move(execute), std::move(complete), &result));
-        return result;
+        return NapiEntryFlow::AsyncWorker(kRecoverFormsSpec, env, lastParam,
+            [formIds]() {
+                Want want;
+                return FormMgr::GetInstance().RecoverForms(formIds, want);
+            });
     }
+
+    static constexpr AppExecFwk::MethodSpec kRecycleFormsSpec = {
+        "JsFormHost::OnRecycleForms",
+        AppExecFwk::EntryPolicy::ASYNC_INLINE
+    };
 
     napi_value OnRecycleForms(napi_env env, size_t argc, napi_value *argv)
     {
         HILOG_DEBUG("[%{public}s]call", __FUNCTION__);
         if (argc < ARGS_ONE || argc > ARGS_TWO) {
             HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "1 or 2");
-            return CreateJsUndefined(env);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "1 or 2");
         }
 
         decltype(argc) convertArgc = 0;
@@ -2183,22 +2075,18 @@ private:
         }
         convertArgc++;
 
-        NapiAsyncTask::CompleteCallback complete = [formIds](napi_env env, NapiAsyncTask &task, int32_t status) {
-            Want want;
-            auto ret = FormMgr::GetInstance().RecycleForms(formIds, want);
-            if (ret == ERR_OK) {
-                task.ResolveWithNoError(env, CreateJsUndefined(env));
-            } else {
-                task.Reject(env, NapiFormUtil::CreateErrorByInternalErrorCode(env, ret));
-            }
-        };
-
         napi_value lastParam = (argc <= convertArgc) ? nullptr : argv[convertArgc];
-        napi_value result = nullptr;
-        NapiAsyncTask::ScheduleWithDefaultQos("JsFormHost::OnRecycleForms",
-            env, CreateAsyncTaskWithLastParam(env, lastParam, nullptr, std::move(complete), &result));
-        return result;
+        return NapiEntryFlow::AsyncInline(kRecycleFormsSpec, env, lastParam,
+            [formIds]() {
+                Want want;
+                return FormMgr::GetInstance().RecycleForms(formIds, want);
+            });
     }
+
+    static constexpr AppExecFwk::MethodSpec kUpdateFormLockedStateSpec = {
+        "JsFormHost::OnUpdateFormLockedState",
+        AppExecFwk::EntryPolicy::ASYNC_INLINE
+    };
 
     napi_value OnUpdateFormLockedState(napi_env env, size_t argc, napi_value* argv)
     {
@@ -2206,8 +2094,7 @@ private:
 
         if (argc != ARGS_TWO) {
             HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "2");
-            return CreateJsUndefined(env);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "2");
         }
 
         decltype(argc) convertArgc = 0;
@@ -2227,20 +2114,11 @@ private:
         }
         convertArgc++;
 
-        auto complete = [formId, isLocked](napi_env env, NapiAsyncTask &task, int32_t status) {
-            auto ret = FormMgr::GetInstance().NotifyFormLocked(formId, isLocked);
-            if (ret == ERR_OK) {
-                task.ResolveWithNoError(env, CreateJsUndefined(env));
-            } else {
-                task.Reject(env, NapiFormUtil::CreateErrorByInternalErrorCode(env, ret));
-            }
-        };
-
         napi_value lastParam = (argc <= convertArgc) ? nullptr : argv[convertArgc];
-        napi_value result = nullptr;
-        NapiAsyncTask::ScheduleWithDefaultQos("JsFormHost::OnUpdateFormLockedState",
-            env, CreateAsyncTaskWithLastParam(env, lastParam, nullptr, std::move(complete), &result));
-        return result;
+        return NapiEntryFlow::AsyncInline(kUpdateFormLockedStateSpec, env, lastParam,
+            [formId, isLocked]() {
+                return FormMgr::GetInstance().NotifyFormLocked(formId, isLocked);
+            });
     }
 
     napi_value OnUpdateFormLocation(napi_env env, size_t argc, napi_value *argv)
@@ -2248,8 +2126,7 @@ private:
         HILOG_DEBUG("[%{public}s]call", __FUNCTION__);
         if (argc != ARGS_TWO) {
             HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "argc != 2");
-            return CreateJsUndefined(env);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "argc != 2");
         }
 
         int64_t formId = -1;
@@ -2291,8 +2168,7 @@ private:
         }
         if (argc != ARGS_TWO) {
             HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "2");
-            return CreateJsUndefined(env);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "2");
         }
         decltype(argc) convertArgc = 0;
         int64_t formId;
@@ -2452,8 +2328,7 @@ private:
         HILOG_DEBUG("[%{public}s]call", __FUNCTION__);
         if (argc != ARGS_THREE) {
             HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "3");
-            return CreateJsUndefined(env);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "3");
         }
         int64_t formId;
         if (!ConvertFromId(env, argv[PARAM0], formId)) {
@@ -2590,8 +2465,7 @@ private:
         // Check the number of input parameters.
         if (argc != ARGS_ONE) {
             HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "1");
-            return CreateJsUndefined(env);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "1");
         }
 
         // Check the type of the PARAM0.
@@ -2619,8 +2493,7 @@ private:
         // Check the number of input parameters.
         if (argc > ARGS_ONE) {
             HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "0 or 1");
-            return CreateJsUndefined(env);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "0 or 1");
         }
 
         // Check the type of the PARAM0.
@@ -2802,8 +2675,7 @@ private:
         }
         if (argc != ARGS_ONE) {
             HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "1");
-            return CreateJsUndefined(env);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "1");
         }
         napi_valuetype type = napi_undefined;
         napi_typeof(env, argv[PARAM0], &type);
@@ -2845,8 +2717,7 @@ private:
         }
         if (argc > ARGS_ONE) {
             HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "0 or 1");
-            return CreateJsUndefined(env);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "0 or 1");
         }
 
         ErrCode result = FormMgr::GetInstance().UnregisterUpdateFormsConfigCallback();
@@ -2873,8 +2744,7 @@ private:
         }
         if (argc != ARGS_ONE) {
             HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "1");
-            return CreateJsUndefined(env);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "1");
         }
         napi_valuetype type = napi_undefined;
         napi_typeof(env, argv[PARAM0], &type);
@@ -2916,8 +2786,7 @@ private:
         }
         if (argc > ARGS_ONE) {
             HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "0 or 1");
-            return CreateJsUndefined(env);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "0 or 1");
         }
 
         ErrCode result = FormMgr::GetInstance().UnregisterDeleteFormsCallback();
@@ -2934,6 +2803,11 @@ private:
         return CreateJsUndefined(env);
     }
 
+    static constexpr AppExecFwk::MethodSpec kGetFormIdsByFormLocationSpec = {
+        "JsFormHost::OnGetFormIdsByFormLocation",
+        AppExecFwk::EntryPolicy::ASYNC_WORKER
+    };
+
     napi_value OnGetFormIdsByFormLocation(napi_env env, size_t argc, napi_value *argv)
     {
         HILOG_DEBUG("[%{public}s]call", __FUNCTION__);
@@ -2942,13 +2816,12 @@ private:
             NapiFormUtil::ThrowByExternalErrorCode(env, ERR_FORM_EXTERNAL_NOT_SYSTEM_APP);
             return CreateJsUndefined(env);
         }
- 
+
         if (argc != ARGS_ONE) {
             HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "1");
-            return CreateJsUndefined(env);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "1");
         }
- 
+
         int32_t formLocation = INVALID_FORM_LOCATION;
         if (napi_get_value_int32(env, argv[PARAM0], &formLocation) == napi_ok) {
             if (formLocation < static_cast<int32_t>(Constants::FormLocation::OTHER) ||
@@ -2963,22 +2836,15 @@ private:
             return CreateJsUndefined(env);
         }
         HILOG_INFO("[%{public}s]formLocation:%{public}s", __FUNCTION__, std::to_string(formLocation).c_str());
- 
-        auto errCodeVal = std::make_shared<int32_t>(0);
+
         auto formIdList = std::make_shared<std::vector<std::string>>();
-        NapiAsyncTask::ExecuteCallback execute = [formLocation, formIds = formIdList, errCode = errCodeVal]() {
-            if (formIds == nullptr || errCode == nullptr) {
-                HILOG_ERROR("[%{public}s]invalid param", __FUNCTION__);
-                return;
-            }
-            *errCode = FormMgr::GetInstance().GetFormIdsByFormLocation(formLocation, *formIds);
-        };
-        NapiAsyncTask::CompleteCallback complete = CreateFormIdsCompleteCallback(errCodeVal, formIdList);
-        napi_value result = nullptr;
-        NapiAsyncTask::ScheduleWithDefaultQos("JsFormHost::GetFormIdsByFormLocation",
-            env,
-            CreateAsyncTaskWithLastParam(env, nullptr, std::move(execute), std::move(complete), &result));
-        return result;
+        return NapiEntryFlow::AsyncWorker(kGetFormIdsByFormLocationSpec, env, nullptr,
+            [formLocation, formIds = formIdList]() {
+                return FormMgr::GetInstance().GetFormIdsByFormLocation(formLocation, *formIds);
+            },
+            [formIds = formIdList](napi_env env) -> napi_value {
+                return CreateFormIdsArray(env, *formIds);
+            });
     }
 
     napi_value OnRegisterGetWantParamsCallback(napi_env env, size_t argc, napi_value* argv)
@@ -2992,8 +2858,7 @@ private:
 
         if (argc != ARGS_ONE) {
             HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "1");
-            return CreateJsUndefined(env);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "1");
         }
 
         if (!IsTypeForNapiValue(env, argv[PARAM0], napi_function)) {
@@ -3033,8 +2898,7 @@ private:
 
         if (argc > ARGS_ONE) {
             HILOG_ERROR("[%{public}s]invalid argc", __FUNCTION__);
-            NapiFormUtil::ThrowParamNumError(env, std::to_string(argc), "0 or 1");
-            return CreateJsUndefined(env);
+            return NapiFormUtil::ArgcGuardFail(env, argc, "0 or 1");
         }
 
         ErrCode result = FormMgr::GetInstance().UnregisterFormWantCallback();
@@ -3044,51 +2908,6 @@ private:
         }
         JsFormRouterProxyMgr::GetInstance()->UnregisterFormWantCallbackListener();
         return CreateJsUndefined(env);
-    }
-
-    NapiAsyncTask::CompleteCallback CreateFormIdsCompleteCallback(
-        std::shared_ptr<int32_t> errCodeVal, std::shared_ptr<std::vector<std::string>> formIdList)
-    {
-        return [errCode = errCodeVal, formIds = formIdList](napi_env env, NapiAsyncTask &task, int32_t status) {
-            if (errCode == nullptr || formIds == nullptr) {
-                HILOG_ERROR("[%{public}s]invalid param", __FUNCTION__);
-                task.Reject(env, NapiFormUtil::CreateErrorByInternalErrorCode(env, ERR_APPEXECFWK_FORM_COMMON_CODE));
-                return;
-            }
-            if (*errCode != ERR_OK) {
-                task.Reject(env, NapiFormUtil::CreateErrorByInternalErrorCode(env, *errCode));
-                return;
-            }
- 
-            napi_value arrayValue = nullptr;
-            if (napi_create_array_with_length(env, formIds->size(), &arrayValue) != napi_ok ||
-                arrayValue == nullptr) {
-                HILOG_ERROR("napi_create_array_with_length failed,size=%{public}zu", formIds->size());
-                task.Reject(env, NapiFormUtil::CreateErrorByInternalErrorCode(env, ERR_APPEXECFWK_FORM_COMMON_CODE));
-                return;
-            }
-
-            uint32_t index = 0;
-            for (const auto &formId : *formIds) {
-                napi_value formIdStr = nullptr;
-                if (napi_create_string_utf8(env, formId.c_str(), NAPI_AUTO_LENGTH, &formIdStr) != napi_ok ||
-                    formIdStr == nullptr) {
-                    HILOG_ERROR("napi_create_string_utf8 failed for formId");
-                    task.Reject(env,
-                        NapiFormUtil::CreateErrorByInternalErrorCode(env, ERR_APPEXECFWK_FORM_COMMON_CODE));
-                    return;
-                }
-                if (napi_set_element(env, arrayValue, index, formIdStr) != napi_ok) {
-                    HILOG_ERROR("napi_set_element failed at index=%{public}u", index);
-                    task.Reject(env,
-                        NapiFormUtil::CreateErrorByInternalErrorCode(env, ERR_APPEXECFWK_FORM_COMMON_CODE));
-                    return;
-                }
-                ++index;
-            }
-
-            task.ResolveWithNoError(env, arrayValue);
-        };
     }
 };
 
@@ -3160,20 +2979,10 @@ napi_value JsFormHostInit(napi_env env, napi_value exportObj)
     return CreateJsUndefined(env);
 }
 
-FormRouterProxyCallbackClient::FormRouterProxyCallbackClient(napi_env env, napi_ref callbackRef)
-{
-    env_ = env;
-    callbackRef_ = callbackRef;
-    auto runner = AppExecFwk::EventRunner::GetMainEventRunner();
-    if (runner != nullptr) {
-        handler_ = std::make_shared<AppExecFwk::EventHandler>(runner);
-    }
-}
-
 FormRouterProxyCallbackClient::~FormRouterProxyCallbackClient()
 {
-    if (env_ != nullptr && callbackRef_ != nullptr) {
-        napi_status status = napi_delete_reference(env_, callbackRef_);
+    if (callbackRef_ != nullptr && GetAdapter().GetEnv() != nullptr) {
+        napi_status status = napi_delete_reference(GetAdapter().GetEnv(), callbackRef_);
         if (status != napi_ok) {
             HILOG_ERROR("napi_delete_reference failed:%{public}d", status);
         }
@@ -3183,25 +2992,23 @@ FormRouterProxyCallbackClient::~FormRouterProxyCallbackClient()
 void FormRouterProxyCallbackClient::ProcessFormRouterProxy(const Want &want)
 {
     HILOG_INFO("[%{public}s]call", __FUNCTION__);
-    if (handler_ == nullptr) {
-        HILOG_ERROR("[%{public}s]null Handler", __FUNCTION__);
-        return;
+    if (!PostTask([this, want]() {
+            InvokeWith(want);
+        })) {
+        HILOG_ERROR("post formRouterProxy callback failed");
     }
-    handler_->PostSyncTask([thisWeakPtr = weak_from_this(), want]() {
-        auto sharedThis = thisWeakPtr.lock();
-        if (sharedThis == nullptr) {
-            HILOG_ERROR("[%{public}s]null SharedThis", __FUNCTION__);
-            return;
-        }
+}
 
-        napi_value callbackValues = CreateJsWant(sharedThis->env_, want);
-        napi_value callResult;
-        napi_value myCallback = nullptr;
-        napi_status getStatus = napi_get_reference_value(sharedThis->env_, sharedThis->callbackRef_, &myCallback);
-        if (getStatus == napi_ok && myCallback != nullptr) {
-            napi_call_function(sharedThis->env_, nullptr, myCallback, ARGS_ONE, &callbackValues, &callResult);
-        }
-    });
+void FormRouterProxyCallbackClient::InvokeWith(const Want &want)
+{
+    napi_env env = GetAdapter().GetEnv();
+    napi_value callbackValues = CreateJsWant(env, want);
+    napi_value callResult;
+    napi_value myCallback = nullptr;
+    napi_status getStatus = napi_get_reference_value(env, callbackRef_, &myCallback);
+    if (getStatus == napi_ok && myCallback != nullptr) {
+        napi_call_function(env, nullptr, myCallback, ARGS_ONE, &callbackValues, &callResult);
+    }
 }
 
 sptr<JsFormRouterProxyMgr> JsFormRouterProxyMgr::GetInstance()
@@ -3216,7 +3023,7 @@ ErrCode JsFormRouterProxyMgr::RouterEvent(int64_t formId, const Want &want)
 
     std::shared_ptr<FormRouterProxyCallbackClient> formRouterProxyCallbackClient = nullptr;
     {
-        std::lock_guard<std::mutex> lock(FormRouterProxyCallbackMutex_);
+        std::lock_guard<std::mutex> lock(formRouterProxyCallbackMutex_);
         auto callbackClient = formRouterProxyCallbackMap_.find(formId);
         if (callbackClient != formRouterProxyCallbackMap_.end()) {
             if (callbackClient->second != nullptr) {
@@ -3235,7 +3042,7 @@ void JsFormRouterProxyMgr::AddFormRouterProxyCallback(napi_env env, napi_value c
 {
 #ifndef WATCH_API_DISABLE
     HILOG_DEBUG("[%{public}s]call", __FUNCTION__);
-    std::lock_guard<std::mutex> lock(FormRouterProxyCallbackMutex_);
+    std::lock_guard<std::mutex> lock(formRouterProxyCallbackMutex_);
 
     napi_ref callbackRef = nullptr;
     napi_status refStatus = napi_create_reference(env, callback, REF_COUNT, &callbackRef);
@@ -3243,8 +3050,8 @@ void JsFormRouterProxyMgr::AddFormRouterProxyCallback(napi_env env, napi_value c
         HILOG_ERROR("[%{public}s]create reference failed", __FUNCTION__);
         return;
     }
-    std::shared_ptr<FormRouterProxyCallbackClient> callbackClient = std::make_shared<FormRouterProxyCallbackClient>(env,
-        callbackRef);
+    std::shared_ptr<FormRouterProxyCallbackClient> callbackClient = std::make_shared<FormRouterProxyCallbackClient>(
+        NapiEnvAdapter(env), callbackRef);
 
     for (const auto &formId : formIds) {
         auto iter = formRouterProxyCallbackMap_.find(formId);
@@ -3260,7 +3067,7 @@ void JsFormRouterProxyMgr::AddFormRouterProxyCallback(napi_env env, napi_value c
 void JsFormRouterProxyMgr::RemoveFormRouterProxyCallback(const std::vector<int64_t> &formIds)
 {
     HILOG_INFO("[%{public}s]call", __FUNCTION__);
-    std::lock_guard<std::mutex> lock(FormRouterProxyCallbackMutex_);
+    std::lock_guard<std::mutex> lock(formRouterProxyCallbackMutex_);
     for (const auto &formId : formIds) {
         auto iter = formRouterProxyCallbackMap_.find(formId);
         if (iter != formRouterProxyCallbackMap_.end()) {
@@ -5058,9 +4865,9 @@ bool JsFormRouterProxyMgr::ParseWantParamsArray(napi_env env, napi_value funcRes
         return false;
     }
     // The length is app-controlled (JS callback result), so cap it with the existing form-id bound.
-    if (arrayLength > MAX_FORM_IDS_COUNT) {
-        HILOG_ERROR("callback result size %{public}u exceeds maximum %{public}u",
-            arrayLength, MAX_FORM_IDS_COUNT);
+    if (!FormParamValidator::CheckArraySize(arrayLength)) {
+        HILOG_ERROR("callback result size %{public}u exceeds maximum %{public}d",
+            arrayLength, Constants::MAX_FORM_IDS_SIZE);
         return false;
     }
     for (uint32_t i = 0; i < arrayLength; i++) {

@@ -90,7 +90,7 @@ graph TB
 ```
 
 ### 核心服务类
-- 详细介绍参考 [服务层说明文档](services/CLAUDE.md)
+- 详细介绍参考 [服务层说明文档](services/AGENTS.md)
 
 ## 关键文件位置
 

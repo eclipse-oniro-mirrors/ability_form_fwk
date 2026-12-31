@@ -28,6 +28,7 @@ ohos_unittest("FmsFormNapiUtilTest") {
   deps = [
     "${form_fwk_napi_path}:formutil_napi",
     "${form_fwk_path}:fmskit_native",
+    "${form_fwk_common_path}:form_binding_common",
   ]
 
   external_deps = [

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025 Huawei Device Co., Ltd.
+ * Copyright (c) 2025-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -32,137 +32,111 @@ constexpr const char *FORM_STATE_OBSERVER_FORMADD = "formAdd";
 constexpr const char *FORM_STATE_OBSERVER_FORMREMOVE = "formRemove";
 constexpr uint KEY_LIMIT = 16;
 constexpr ani_size REFERENCES_MAX_NUMBER = 16;
-}
 
-EtsFormAddCallbackClient::EtsFormAddCallbackClient(ani_env* env, ani_ref callbackRef)
+// Shared by the add/remove clients, which deliver the same RunningFormInfo payload.
+// funcName keeps the caller's name in the logs.
+void InvokeRunningFormInfoCallback(const AniEnvAdapter &adapter, ani_ref callbackRef,
+    const AppExecFwk::RunningFormInfo &runningFormInfo, const char *funcName)
 {
+    ani_env *env = adapter.GetEnv();
     if (env == nullptr) {
-        HILOG_ERROR("[%{public}s]env is nullptr", __FUNCTION__);
+        HILOG_ERROR("[%{public}s]null env", funcName);
         return;
     }
-    env_ = env;
-    callbackRef_ = callbackRef;
-    handler_ = std::make_shared<AppExecFwk::EventHandler>(AppExecFwk::EventRunner::GetMainEventRunner());
+    ani_object callbackValues = FormAniUtil::CreateRunningFormInfo(env, runningFormInfo);
+    if (callbackValues == nullptr) {
+        HILOG_ERROR("[%{public}s]null callbackValues", funcName);
+        return;
+    }
+    if (!FormAniUtil::Callback(env, static_cast<ani_object>(callbackRef), callbackValues,
+        CLASSNAME_CALLBACK_WRAPPER)) {
+        HILOG_ERROR("[%{public}s]callback failed", funcName);
+    }
 }
+}
+
+EtsFormAddCallbackClient::EtsFormAddCallbackClient(AniEnvAdapter adapter, ani_ref callbackRef)
+    : FormCallbackClient<AniEnvAdapter>(std::move(adapter)),
+      callbackRef_(callbackRef)
+{}
 
 EtsFormAddCallbackClient::~EtsFormAddCallbackClient()
 {
-    if (env_ == nullptr || callbackRef_ == nullptr) {
-        HILOG_ERROR("[%{public}s]null env or ref", __FUNCTION__);
-        return;
-    }
-    ani_status status = ANI_ERROR;
-    if ((status = env_->GlobalReference_Delete(callbackRef_)) != ANI_OK) {
-        HILOG_ERROR("[%{public}s]GlobalReference_Delete status:%{public}d", __FUNCTION__, status);
-        return;
-    }
+    // The dtor may run on any thread; ReleaseGlobalRef frees the ref on the VM thread.
+    AniEnvAdapter adapter = GetAdapter();
+    ani_ref ref = callbackRef_;
     callbackRef_ = nullptr;
+    adapter.ReleaseGlobalRef(ref);
 }
 
 void EtsFormAddCallbackClient::ProcessFormAdd(const std::string &bundleName,
     const AppExecFwk::RunningFormInfo &runningFormInfo)
 {
-    if (handler_ == nullptr) {
-        HILOG_ERROR("[%{public}s]null handler", __FUNCTION__);
-        return;
+    if (!PostTask([this, runningFormInfo]() {
+            InvokeWith(runningFormInfo);
+        })) {
+        HILOG_ERROR("post formAdd callback failed");
     }
-    handler_->PostSyncTask([thisWeakPtr = weak_from_this(), bundleName, runningFormInfo]() {
-        auto sharedThis = thisWeakPtr.lock();
-        if (sharedThis == nullptr) {
-            HILOG_ERROR("[%{public}s]null sharedThis", __FUNCTION__);
-            return;
-        }
-        if (sharedThis->env_->CreateLocalScope(REFERENCES_MAX_NUMBER) != ANI_OK) {
-            HILOG_ERROR("[%{public}s]CreateLocalScope failed", __FUNCTION__);
-            return;
-        }
-        ani_object callbackValues = FormAniUtil::CreateRunningFormInfo(sharedThis->env_, runningFormInfo);
-        if (callbackValues == nullptr) {
-            HILOG_ERROR("[%{public}s]null callbackValues", __FUNCTION__);
-        } else if (!FormAniUtil::Callback(sharedThis->env_, static_cast<ani_object>(sharedThis->callbackRef_),
-            callbackValues, CLASSNAME_CALLBACK_WRAPPER)) {
-            HILOG_ERROR("[%{public}s]callback failed", __FUNCTION__);
-        }
-        if (sharedThis->env_->DestroyLocalScope() != ANI_OK) {
-            HILOG_ERROR("[%{public}s]DestroyLocalScope failed", __FUNCTION__);
-        }
-    });
 }
 
 bool EtsFormAddCallbackClient::IsStrictEqual(ani_object callback)
 {
-    if (env_ == nullptr) {
+    ani_env *env = GetAdapter().GetEnv();
+    if (env == nullptr) {
         HILOG_ERROR("[%{public}s]null env", __FUNCTION__);
         return false;
     }
     ani_boolean isEqual = false;
-    env_->Reference_StrictEquals(callback, callbackRef_, &isEqual);
+    env->Reference_StrictEquals(callback, callbackRef_, &isEqual);
     HILOG_INFO("[%{public}s]isStrictEqual:%{public}d", __FUNCTION__, isEqual);
     return static_cast<bool>(isEqual);
 }
 
-EtsFormRemoveCallbackClient::EtsFormRemoveCallbackClient(ani_env* env, ani_ref callbackRef)
+void EtsFormAddCallbackClient::InvokeWith(const AppExecFwk::RunningFormInfo &runningFormInfo)
 {
-    if (env == nullptr) {
-        HILOG_ERROR("[%{public}s]env is nullptr", __FUNCTION__);
-        return;
-    }
-    env_ = env;
-    callbackRef_ = callbackRef;
-    handler_ = std::make_shared<AppExecFwk::EventHandler>(AppExecFwk::EventRunner::GetMainEventRunner());
+    InvokeRunningFormInfoCallback(GetAdapter(), callbackRef_, runningFormInfo, __FUNCTION__);
 }
+
+EtsFormRemoveCallbackClient::EtsFormRemoveCallbackClient(AniEnvAdapter adapter, ani_ref callbackRef)
+    : FormCallbackClient<AniEnvAdapter>(std::move(adapter)),
+      callbackRef_(callbackRef)
+{}
 
 EtsFormRemoveCallbackClient::~EtsFormRemoveCallbackClient()
 {
-    if (env_ == nullptr || callbackRef_ == nullptr) {
-        HILOG_ERROR("[%{public}s]null env or ref", __FUNCTION__);
-        return;
-    }
-    ani_status status = ANI_ERROR;
-    if ((status = env_->GlobalReference_Delete(callbackRef_)) != ANI_OK) {
-        HILOG_ERROR("[%{public}s]GlobalReference_Delete status:%{public}d", __FUNCTION__, status);
-        return;
-    }
+    // The dtor may run on any thread; ReleaseGlobalRef frees the ref on the VM thread.
+    AniEnvAdapter adapter = GetAdapter();
+    ani_ref ref = callbackRef_;
     callbackRef_ = nullptr;
+    adapter.ReleaseGlobalRef(ref);
 }
 
 void EtsFormRemoveCallbackClient::ProcessFormRemove(const std::string &bundleName,
     const AppExecFwk::RunningFormInfo &runningFormInfo)
 {
-    if (handler_ == nullptr) {
-        HILOG_ERROR("[%{public}s]null handler", __FUNCTION__);
-        return;
+    if (!PostTask([this, runningFormInfo]() {
+            InvokeWith(runningFormInfo);
+        })) {
+        HILOG_ERROR("post formRemove callback failed");
     }
-    handler_->PostSyncTask([thisWeakPtr = weak_from_this(), bundleName, runningFormInfo]() {
-        auto sharedThis = thisWeakPtr.lock();
-        if (sharedThis == nullptr) {
-            HILOG_ERROR("[%{public}s]null sharedThis", __FUNCTION__);
-            return;
-        }
-        ani_object callbackValues = FormAniUtil::CreateRunningFormInfo(sharedThis->env_, runningFormInfo);
-        if (callbackValues == nullptr) {
-            HILOG_ERROR("[%{public}s]null callbackValues", __FUNCTION__);
-            return;
-        }
-        bool bRet = FormAniUtil::Callback(sharedThis->env_, static_cast<ani_object>(sharedThis->callbackRef_),
-            callbackValues, CLASSNAME_CALLBACK_WRAPPER);
-        if (!bRet) {
-            HILOG_ERROR("[%{public}s]callback failed", __FUNCTION__);
-            return;
-        }
-    });
 }
 
 bool EtsFormRemoveCallbackClient::IsStrictEqual(ani_object callback)
 {
-    if (env_ == nullptr) {
+    ani_env *env = GetAdapter().GetEnv();
+    if (env == nullptr) {
         HILOG_ERROR("[%{public}s]null env", __FUNCTION__);
         return false;
     }
     ani_boolean isEqual = false;
-    env_->Reference_StrictEquals(callback, callbackRef_, &isEqual);
+    env->Reference_StrictEquals(callback, callbackRef_, &isEqual);
     HILOG_INFO("[%{public}s]isStrictEqual:%{public}d", __FUNCTION__, isEqual);
     return static_cast<bool>(isEqual);
+}
+
+void EtsFormRemoveCallbackClient::InvokeWith(const AppExecFwk::RunningFormInfo &runningFormInfo)
+{
+    InvokeRunningFormInfoCallback(GetAdapter(), callbackRef_, runningFormInfo, __FUNCTION__);
 }
 
 sptr<EtsFormStateObserver> EtsFormStateObserver::GetInstance()
@@ -231,8 +205,8 @@ bool EtsFormStateObserver::RegisterFormAddCallback(ani_vm* ani_vm,
         HILOG_ERROR("[%{public}s]GlobalReference_Create status :%{public}d", __FUNCTION__, status);
         return false;
     }
-    std::shared_ptr<EtsFormAddCallbackClient> callbackClient = std::make_shared<EtsFormAddCallbackClient>(env,
-        callbackRef);
+    std::shared_ptr<EtsFormAddCallbackClient> callbackClient = std::make_shared<EtsFormAddCallbackClient>(
+        AniEnvAdapter(ani_vm), callbackRef);
 
     std::lock_guard<std::mutex> lock(addFormCallbackMutex_);
     auto formAddCallbacks = formAddCallbackMap_.find(bundleName);
@@ -276,7 +250,7 @@ bool EtsFormStateObserver::RegisterFormRemoveCallback(ani_vm* ani_vm,
         return false;
     }
     std::shared_ptr<EtsFormRemoveCallbackClient> callbackClient =
-        std::make_shared<EtsFormRemoveCallbackClient>(env, callbackRef);
+        std::make_shared<EtsFormRemoveCallbackClient>(AniEnvAdapter(ani_vm), callbackRef);
 
     std::lock_guard<std::mutex> lock(removeFormCallbackMutex_);
     auto formRemoveCallbacks = formRemoveCallbackMap_.find(bundleName);

@@ -15,109 +15,96 @@
 
 #include "napi_form_util.h"
 
-#include <cinttypes>
-#include <cerrno>
-#include <climits>
-#include <cmath>
+#include "form_info_fields.h"
+#include "form_instance_fields.h"
+#include "running_form_info_fields.h"
+
 #include <memory>
-#include <regex>
-#include <uv.h>
+#include <cerrno>
+#include <cstdlib>
 #include <vector>
 
 #include "fms_log_wrapper.h"
+#include "form_error_catalog.h"
+#include "form_value_marshaller.h"
+#include "form_param_validator.h"
 #include "form_mgr.h"
 #include "form_mgr_errors.h"
 #include "napi/native_api.h"
 #include "napi/native_node_api.h"
 #include "running_form_info.h"
-#include "runtime.h"
 
 using namespace OHOS;
 using namespace OHOS::AAFwk;
 using namespace OHOS::AppExecFwk;
+namespace OHOS {
+namespace AppExecFwk {
+struct NapiFormInfoHooks {
+    static void HookFormInfoType(Writer &w, const FormInfo &fi, const char *key);
+    static void HookFormInfoCustomizeData(Writer &w, const FormInfo &fi, const char *key);
+    static void HookFormInfoFunInteractionParams(Writer &w, const FormInfo &fi, const char *key);
+    static void HookFormInfoSceneAnimationParams(Writer &w, const FormInfo &fi, const char *key);
+    static void HookFormInfoPreviewImages(Writer &w, const FormInfo &fi, const char *key);
+    static void HookSceneAnimationTriggerTypes(Writer &w, const FormSceneAnimationParams &p, const char *key);
+};
+} // namespace AppExecFwk
+} // namespace OHOS
 
 namespace OHOS {
 namespace AbilityRuntime {
-namespace {
-constexpr size_t ARGS_SIZE_TWO = 2;
-constexpr int INT_64_LENGTH = 19;
-constexpr int ZERO_VALUE = 0;
-constexpr int REF_COUNT = 1;
-constexpr int BASE_NUMBER = 9;
-constexpr int CALLBACK_FLG = 1;
-constexpr int64_t HEAD_BIT_NUM = 9000000000000000000;
-const std::map<int32_t, int32_t> ERROR_CODE_MAP = {
-    { ERR_OK,                                             ERR_OK },
-    { ERR_APPEXECFWK_FORM_COMMON_CODE,                    ERR_COMMON },
-    { ERR_APPEXECFWK_FORM_PERMISSION_DENY,                ERR_PERMISSION_DENY },
-    { ERR_APPEXECFWK_FORM_PERMISSION_DENY_BUNDLE,         ERR_PERMISSION_DENY },
-    { ERR_APPEXECFWK_FORM_PERMISSION_DENY_SYS,            ERR_PERMISSION_DENY },
-    { ERR_APPEXECFWK_FORM_GET_INFO_FAILED,                ERR_GET_INFO_FAILED },
-    { ERR_APPEXECFWK_FORM_GET_BUNDLE_FAILED,              ERR_GET_BUNDLE_FAILED },
-    { ERR_APPEXECFWK_FORM_INVALID_PARAM,                  ERR_ADD_INVALID_PARAM },
-    { ERR_APPEXECFWK_FORM_INVALID_FORM_ID,                ERR_ADD_INVALID_PARAM },
-    { ERR_APPEXECFWK_FORM_FORM_ID_NUM_ERR,                ERR_ADD_INVALID_PARAM },
-    { ERR_APPEXECFWK_FORM_FORM_ARRAY_ERR,                 ERR_ADD_INVALID_PARAM },
-    { ERR_APPEXECFWK_FORM_RELEASE_FLG_ERR,                ERR_COMMON },
-    { ERR_APPEXECFWK_FORM_REFRESH_TIME_NUM_ERR,           ERR_COMMON },
-    { ERR_APPEXECFWK_FORM_INVALID_BUNDLENAME,             ERR_ADD_INVALID_PARAM },
-    { ERR_APPEXECFWK_FORM_INVALID_MODULENAME,             ERR_ADD_INVALID_PARAM },
-    { ERR_APPEXECFWK_FORM_INVALID_PROVIDER_DATA,          ERR_ADD_INVALID_PARAM },
-    { ERR_APPEXECFWK_FORM_INVALID_REFRESH_TIME,           ERR_ADD_INVALID_PARAM },
-    { ERR_APPEXECFWK_FORM_FORM_ID_ARRAY_ERR,              ERR_ADD_INVALID_PARAM },
-    { ERR_APPEXECFWK_FORM_SERVER_STATUS_ERR,              ERR_COMMON },
-    { ERR_APPEXECFWK_FORM_CFG_NOT_MATCH_ID,               ERR_CFG_NOT_MATCH_ID },
-    { ERR_APPEXECFWK_FORM_NOT_EXIST_ID,                   ERR_NOT_EXIST_ID },
-    { ERR_APPEXECFWK_FORM_PROVIDER_DATA_EMPTY,            ERR_ADD_INVALID_PARAM },
-    { ERR_APPEXECFWK_FORM_BIND_PROVIDER_FAILED,           ERR_BIND_PROVIDER_FAILED },
-    { ERR_APPEXECFWK_FORM_MAX_SYSTEM_FORMS,               ERR_MAX_SYSTEM_FORMS },
-    { ERR_APPEXECFWK_FORM_EXCEED_INSTANCES_PER_FORM,      ERR_MAX_INSTANCES_PER_FORM },
-    { ERR_APPEXECFWK_FORM_OPERATION_NOT_SELF,             ERR_OPERATION_FORM_NOT_SELF },
-    { ERR_APPEXECFWK_FORM_PROVIDER_DEL_FAIL,              ERR_PROVIDER_DEL_FAIL },
-    { ERR_APPEXECFWK_FORM_MAX_FORMS_PER_CLIENT,           ERR_MAX_FORMS_PER_CLIENT },
-    { ERR_APPEXECFWK_FORM_MAX_SYSTEM_TEMP_FORMS,          ERR_MAX_SYSTEM_TEMP_FORMS },
-    { ERR_APPEXECFWK_FORM_NO_SUCH_MODULE,                 ERR_FORM_NO_SUCH_MODULE },
-    { ERR_APPEXECFWK_FORM_NO_SUCH_ABILITY,                ERR_FORM_NO_SUCH_ABILITY },
-    { ERR_APPEXECFWK_FORM_NO_SUCH_DIMENSION,              ERR_FORM_NO_SUCH_DIMENSION },
-    { ERR_APPEXECFWK_FORM_FA_NOT_INSTALLED,               ERR_FORM_FA_NOT_INSTALLED },
-    { ERR_APPEXECFWK_FORM_MAX_REQUEST,                    ERR_MAX_SYSTEM_FORMS },
-    { ERR_APPEXECFWK_FORM_MAX_REFRESH,                    ERR_MAX_SYSTEM_FORMS },
-    { ERR_APPEXECFWK_FORM_GET_BMS_FAILED,                 ERR_COMMON },
-    { ERR_APPEXECFWK_FORM_GET_HOST_FAILED,                ERR_COMMON },
-    { ERR_APPEXECFWK_FORM_GET_FMS_FAILED,                 ERR_COMMON },
-    { ERR_APPEXECFWK_FORM_SEND_FMS_MSG,                   ERR_COMMON },
-    { ERR_APPEXECFWK_FORM_FORM_DUPLICATE_ADDED,           ERR_FORM_DUPLICATE_ADDED },
-    { ERR_APPEXECFWK_FORM_IN_RECOVER,                     ERR_IN_RECOVERY },
-    { ERR_APPEXECFWK_FORM_DISTRIBUTED_SCHEDULE_FAILED,    ERR_DISTRIBUTED_SCHEDULE_FAILED },
-    { ERR_APPEXECFWK_FORM_GET_SYSMGR_FAILED,              ERR_SYSTEM_RESPONSES_FAILED }
+
+static_assert(ERR_COMMON == AppExecFwk::ERR_COMMON, "ERR_COMMON mismatch");
+static_assert(ERR_PERMISSION_DENY == AppExecFwk::ERR_PERMISSION_DENY, "ERR_PERMISSION_DENY mismatch");
+static_assert(ERR_GET_INFO_FAILED == AppExecFwk::ERR_GET_INFO_FAILED, "ERR_GET_INFO_FAILED mismatch");
+static_assert(ERR_GET_BUNDLE_FAILED == AppExecFwk::ERR_GET_BUNDLE_FAILED, "ERR_GET_BUNDLE_FAILED mismatch");
+static_assert(ERR_GET_LAYOUT_FAILED == AppExecFwk::ERR_GET_LAYOUT_FAILED, "ERR_GET_LAYOUT_FAILED mismatch");
+static_assert(ERR_ADD_INVALID_PARAM == AppExecFwk::ERR_ADD_INVALID_PARAM, "ERR_ADD_INVALID_PARAM mismatch");
+static_assert(ERR_CFG_NOT_MATCH_ID == AppExecFwk::ERR_CFG_NOT_MATCH_ID, "ERR_CFG_NOT_MATCH_ID mismatch");
+static_assert(ERR_NOT_EXIST_ID == AppExecFwk::ERR_NOT_EXIST_ID, "ERR_NOT_EXIST_ID mismatch");
+static_assert(ERR_BIND_PROVIDER_FAILED == AppExecFwk::ERR_BIND_PROVIDER_FAILED, "ERR_BIND_PROVIDER_FAILED mismatch");
+static_assert(ERR_MAX_SYSTEM_FORMS == AppExecFwk::ERR_MAX_SYSTEM_FORMS, "ERR_MAX_SYSTEM_FORMS mismatch");
+static_assert(ERR_MAX_INSTANCES_PER_FORM == AppExecFwk::ERR_MAX_INSTANCES_PER_FORM,
+    "ERR_MAX_INSTANCES_PER_FORM mismatch");
+static_assert(ERR_OPERATION_FORM_NOT_SELF == AppExecFwk::ERR_OPERATION_FORM_NOT_SELF,
+    "ERR_OPERATION_FORM_NOT_SELF mismatch");
+static_assert(ERR_PROVIDER_DEL_FAIL == AppExecFwk::ERR_PROVIDER_DEL_FAIL, "ERR_PROVIDER_DEL_FAIL mismatch");
+static_assert(ERR_MAX_FORMS_PER_CLIENT == AppExecFwk::ERR_MAX_FORMS_PER_CLIENT, "ERR_MAX_FORMS_PER_CLIENT mismatch");
+static_assert(ERR_MAX_SYSTEM_TEMP_FORMS == AppExecFwk::ERR_MAX_SYSTEM_TEMP_FORMS, "ERR_MAX_SYSTEM_TEMP_FORMS mismatch");
+static_assert(ERR_FORM_NO_SUCH_MODULE == AppExecFwk::ERR_FORM_NO_SUCH_MODULE, "ERR_FORM_NO_SUCH_MODULE mismatch");
+static_assert(ERR_FORM_NO_SUCH_ABILITY == AppExecFwk::ERR_FORM_NO_SUCH_ABILITY, "ERR_FORM_NO_SUCH_ABILITY mismatch");
+static_assert(ERR_FORM_NO_SUCH_DIMENSION == AppExecFwk::ERR_FORM_NO_SUCH_DIMENSION,
+    "ERR_FORM_NO_SUCH_DIMENSION mismatch");
+static_assert(ERR_FORM_FA_NOT_INSTALLED == AppExecFwk::ERR_FORM_FA_NOT_INSTALLED, "ERR_FORM_FA_NOT_INSTALLED mismatch");
+static_assert(ERR_SYSTEM_RESPONSES_FAILED == AppExecFwk::ERR_SYSTEM_RESPONSES_FAILED,
+    "ERR_SYSTEM_RESPONSES_FAILED mismatch");
+static_assert(ERR_FORM_DUPLICATE_ADDED == AppExecFwk::ERR_FORM_DUPLICATE_ADDED, "ERR_FORM_DUPLICATE_ADDED mismatch");
+static_assert(ERR_IN_RECOVERY == AppExecFwk::ERR_IN_RECOVERY, "ERR_IN_RECOVERY mismatch");
+static_assert(ERR_DISTRIBUTED_SCHEDULE_FAILED == AppExecFwk::ERR_DISTRIBUTED_SCHEDULE_FAILED,
+    "ERR_DISTRIBUTED_SCHEDULE_FAILED mismatch");
+
+// NAPI-side concrete Writer for FormValueMarshaller; private to this library.
+class NapiFormUtilWriter : public AppExecFwk::Writer {
+public:
+    NapiFormUtilWriter(napi_env env, napi_value target);
+    ~NapiFormUtilWriter() override = default;
+
+    AppExecFwk::WriterSide Side() const override;
+    void SetString(const char *key, const std::string &value) override;
+    void SetInt32(const char *key, int32_t value) override;
+    void SetDouble(const char *key, double value) override;
+    void SetBool(const char *key, bool value) override;
+    void SetBoolBoxed(const char *key, bool value) override;
+    void SetArrayInt32(const char *key, const std::vector<int32_t> &value) override;
+    void SetEnumRef(const char *key, int32_t rawEnum, const char *enumName) override;
+
+    // Accessors for table-driven hooks that need env/target directly.
+    napi_env Env() const { return env_; }
+    napi_value Target() const { return target_; }
+
+private:
+    napi_env env_;
+    napi_value target_;
 };
-const std::map<int32_t, std::string> CODE_MSG_MAP = {
-    { ERR_OK, "success" },
-    { ERR_COMMON, "internal error" },
-    { ERR_PERMISSION_DENY, "does not have permission to use forms" },
-    { ERR_GET_INFO_FAILED, "failed to obtain the configuration information" },
-    { ERR_GET_BUNDLE_FAILED, "failed to obtain the bundle information" },
-    { ERR_GET_LAYOUT_FAILED, "failed to initialize the form layout" },
-    { ERR_ADD_INVALID_PARAM, "invalid input parameter during form operation" },
-    { ERR_CFG_NOT_MATCH_ID, "the form id is different from that obtained for the first time" },
-    { ERR_NOT_EXIST_ID, "the ID of the form to be operated does not exist" },
-    { ERR_BIND_PROVIDER_FAILED, "failed to bind the Form Manager Service to the provider service" },
-    { ERR_MAX_SYSTEM_FORMS, "the total number of added forms exceeds the maximum allowed by the system" },
-    { ERR_MAX_INSTANCES_PER_FORM, "the number of form instances exceeds the maximum allowed by the system" },
-    { ERR_OPERATION_FORM_NOT_SELF, "can not be operated by the current application" },
-    { ERR_PROVIDER_DEL_FAIL, "failed to instruct the form provider to delete the form" },
-    { ERR_MAX_FORMS_PER_CLIENT, "the total number of added forms exceeds the maximum per client" },
-    { ERR_MAX_SYSTEM_TEMP_FORMS, "the total number of added temp forms exceeds the maximum in system" },
-    { ERR_FORM_NO_SUCH_MODULE, "the module can not be find in system" },
-    { ERR_FORM_NO_SUCH_ABILITY, "the ability can not be find in system" },
-    { ERR_FORM_NO_SUCH_DIMENSION, "the dimension is not exist in the form" },
-    { ERR_FORM_FA_NOT_INSTALLED, "the ability is not installed" },
-    { ERR_SYSTEM_RESPONSES_FAILED, "failed to obtain the RPC object" },
-    { ERR_FORM_DUPLICATE_ADDED, "failed to obtain the form requested by the client" },
-    { ERR_DISTRIBUTED_SCHEDULE_FAILED, "failed to distributed schedule" },
-    { ERR_IN_RECOVERY, "the form is being restored" }
-};
-}
 
 bool NapiFormUtil::Throw(napi_env env, int32_t errCode, const std::string &errMessage)
 {
@@ -201,63 +188,27 @@ bool NapiFormUtil::ThrowParamError(napi_env env, const std::string &extraMessage
 
 std::string NapiFormUtil::CreateParamTypeErrorMessage(const std::string &paramName, const std::string &type)
 {
-    std::string errorMessage = "Parameter error.";
-    if (paramName.empty()) {
-        // Parameter error.
-        return errorMessage;
-    }
-    errorMessage += " The type of \"" + paramName + "\"";
-    if (type.empty()) {
-        errorMessage += " is invalid.";
-        // Parameter error. The type of "paramName" is invalid.
-        return errorMessage;
-    }
-    errorMessage += " must be " + type + ".";
-    // Parameter error. The type of "${paramName}" must be ${type}.
-    return errorMessage;
+    return FormErrorCatalog::CreateTypeErrorMessage(paramName, type);
 }
 
-/**
- * @brief query the error message by error code
- *
- * @param[in] errorCode the error code return by form JS API.
- *
- * @return the error detail message
- */
+// Legacy formhost_napi / formprovider_napi helpers; error mapping delegates to
+// FormErrorCatalog (single source of truth); the rest is byte-frozen.
+namespace {
+constexpr int CALLBACK_FLG = 1;
+constexpr size_t ARGS_SIZE_TWO = 2;
+constexpr int REF_COUNT = 1;
+}
+
 std::string QueryRetMsg(int32_t errorCode)
 {
-    auto iter = CODE_MSG_MAP.find(errorCode);
-    if (iter != CODE_MSG_MAP.end()) {
-        return iter->second;
-    } else {
-        return CODE_MSG_MAP.at(ERR_COMMON);
-    }
+    return FormErrorCatalog::GetLegacyErrorMsg(errorCode);
 }
 
-/**
- * @brief query the error code by FMS errcode
- *
- * @param[in] innerErrorCode the error code return by form native API.
- *
- * @return the error detail message
- */
 int32_t QueryRetCode(int32_t innerErrorCode)
 {
-    auto iter = ERROR_CODE_MAP.find(innerErrorCode);
-    if (iter != ERROR_CODE_MAP.end()) {
-        return iter->second;
-    } else {
-        return ERR_COMMON;
-    }
+    return FormErrorCatalog::MapInternalToExternal(innerErrorCode);
 }
 
-/**
- * @brief NapiGetResult
- *
- * @param[in] env The environment that the Node-API call is invoked under
- *
- * @return napi_value
- */
 napi_value NapiGetResult(napi_env env, int iResult)
 {
     napi_value result;
@@ -265,91 +216,6 @@ napi_value NapiGetResult(napi_env env, int iResult)
     return result;
 }
 
-/**
- * @brief Convert string to int64_t
- *
- * @param[in] strInfo The string information, allowed to be empty, if it is empty, `int64Value` returns 0
- * @param[out] int64Value Convert string to int64_t
- *
- * @return Return the convert result
- */
-bool ConvertStringToInt64(const std::string &strInfo, int64_t &int64Value)
-{
-    size_t strLength = strInfo.size();
-    if (strLength == ZERO_VALUE) {
-        int64Value = ZERO_VALUE;
-        return true;
-    }
-    std::regex pattern("^0|-?[1-9][0-9]{0,18}$"); // "^-?[0-9]{1,19}$"
-    std::smatch match;
-    if (regex_match(strInfo, match, pattern)) {
-        HILOG_DEBUG("regex_match successed");
-        if (strInfo.substr(ZERO_VALUE, ZERO_VALUE + 1) != "-") { // maximum: 9223372036854775807
-            if (strLength < INT_64_LENGTH) {
-                int64Value = static_cast<int64_t>(NapiFormUtil::ConvertStringToLongLong(strInfo));
-                return true;
-            }
-            int maxSubValue = NapiFormUtil::ConvertStringToInt(strInfo.substr(ZERO_VALUE, ZERO_VALUE + 1));
-            if (strLength == INT_64_LENGTH && maxSubValue < BASE_NUMBER) {
-                int64Value = static_cast<int64_t>(NapiFormUtil::ConvertStringToLongLong(strInfo));
-                return true;
-            }
-            // Means 0x7FFFFFFFFFFFFFFF remove the first number:(2^63 - 1 - 9 * 10 ^ 19)
-            int64_t subValue = static_cast<int64_t>(NapiFormUtil::ConvertStringToLongLong(strInfo.substr(ZERO_VALUE + 1,
-                INT_64_LENGTH - 1)));
-            if (strLength == INT_64_LENGTH && subValue <= (INT64_MAX - HEAD_BIT_NUM)) {
-                int64Value = static_cast<int64_t>(NapiFormUtil::ConvertStringToLongLong(strInfo));
-                return true;
-            }
-            return false;
-        }
-        if (strLength < INT_64_LENGTH + 1) { // The minimum value: -9223372036854775808
-            int64Value = static_cast<int64_t>(NapiFormUtil::ConvertStringToLongLong(strInfo));
-            return true;
-        }
-        if (strLength == INT_64_LENGTH + 1) {
-            int minSubValue = NapiFormUtil::ConvertStringToInt(strInfo.substr(1, 1));
-            if (minSubValue < BASE_NUMBER) {
-                int64Value = static_cast<int64_t>(NapiFormUtil::ConvertStringToLongLong(strInfo));
-                return true;
-            }
-
-            // Means 0x8000000000000000 remove the first number:-(2^63 - 9 * 10 ^ 19)
-            int64_t subValue = static_cast<int64_t>(NapiFormUtil::ConvertStringToLongLong(strInfo.substr(ZERO_VALUE + 2,
-                INT_64_LENGTH - 1)));
-            if (subValue <= (INT64_MAX - HEAD_BIT_NUM + 1)) {
-                int64Value = static_cast<int64_t>(NapiFormUtil::ConvertStringToLongLong(strInfo));
-                return true;
-            }
-        }
-    }
-    HILOG_DEBUG("regex_match failed");
-    return false;
-}
-
-bool ConvertFormId(napi_env env, napi_value jsValue, int64_t &formId)
-{
-    std::string strFormId;
-    if (!ConvertFromJsValue(env, jsValue, strFormId)) {
-        HILOG_ERROR("convert strFormId failed");
-        return false;
-    }
-    if (!ConvertStringToInt64(strFormId, formId)) {
-        HILOG_ERROR("convert string formId to int64 failed");
-        return false;
-    }
-    return true;
-}
-
-/**
- * @brief Create return message(callback)
- *
- * @param[in] env The environment that the Node-API call is invoked under
- * @param[in] code result code
- * @param[out] result result message
- *
- * @return void
- */
 void InnerCreateCallbackRetMsg(napi_env env, int32_t code, napi_value (&result)[CALLBACK_RETURN_MSG_SIZE])
 {
     HILOG_DEBUG("[%{public}s]code:%{public}d", __FUNCTION__, code);
@@ -377,15 +243,6 @@ void InnerCreateCallbackRetMsg(napi_env env, int32_t code, napi_value (&result)[
     HILOG_DEBUG("[%{public}s]end", __FUNCTION__);
 }
 
-/**
- * @brief Create return message(promise)
- *
- * @param[in] env The environment that the Node-API call is invoked under
- * @param[in] code result code
- * @param[out] result result message
- *
- * @return void
- */
 void InnerCreatePromiseRetMsg(napi_env env, int32_t code, napi_value* result)
 {
     HILOG_DEBUG("[%{public}s]code:%{public}d", __FUNCTION__, code);
@@ -413,6 +270,19 @@ void InnerCreatePromiseRetMsg(napi_env env, int32_t code, napi_value* result)
 
     *result = errInfo;
     HILOG_DEBUG("[%{public}s]end", __FUNCTION__);
+}
+
+napi_value RetErrMsg(AsyncErrMsgCallbackInfo* asyncCallbackInfo)
+{
+    HILOG_INFO("[%{public}s]call", __FUNCTION__);
+    if (asyncCallbackInfo == nullptr) {
+        HILOG_ERROR("null asyncCallback");
+        return nullptr;
+    }
+    if (asyncCallbackInfo->type == CALLBACK_FLG) {
+        return RetErrMsgForCallback(asyncCallbackInfo);
+    }
+    return RetErrMsgForPromise(asyncCallbackInfo);
 }
 
 napi_value RetErrMsgForCallback(AsyncErrMsgCallbackInfo *rawCallbackInfo)
@@ -521,28 +391,6 @@ napi_value RetErrMsgForPromise(AsyncErrMsgCallbackInfo* asyncCallbackInfo)
     return promise;
 }
 
-/**
- * @brief Send error message.
- *
- * @param[in] env The environment that the Node-API call is invoked under
- * @param[in] asyncCallbackInfo Reference, callback info via Node-API
- * @param[out] result result message
- *
- * @return void
- */
-napi_value RetErrMsg(AsyncErrMsgCallbackInfo* asyncCallbackInfo)
-{
-    HILOG_INFO("[%{public}s]call", __FUNCTION__);
-    if (asyncCallbackInfo == nullptr) {
-        HILOG_ERROR("null asyncCallback");
-        return nullptr;
-    }
-    if (asyncCallbackInfo->type == CALLBACK_FLG) {
-        return RetErrMsgForCallback(asyncCallbackInfo);
-    }
-    return RetErrMsgForPromise(asyncCallbackInfo);
-}
-
 AsyncErrMsgCallbackInfo *InitErrMsg(napi_env env, int32_t code, int32_t type, napi_value callbackValue)
 {
     auto *asyncErrorInfo = new (std::nothrow) AsyncErrMsgCallbackInfo {
@@ -557,28 +405,104 @@ AsyncErrMsgCallbackInfo *InitErrMsg(napi_env env, int32_t code, int32_t type, na
     return asyncErrorInfo;
 }
 
+void NapiFormUtil::RejectCurrentTask(napi_env env, NapiAsyncTask &task, int32_t errCode)
+{
+    if (errCode == ERR_OK) {
+        return;
+    }
+    auto code = QueryRetCode(errCode);
+    task.Reject(env, CreateJsError(env, code, QueryRetMsg(code)));
+}
+
+void NapiFormUtil::CompleteAsyncInlineResult(napi_env env, NapiAsyncTask &task, int32_t ret, napi_value result)
+{
+    if (ret == 0) {
+        if (result == nullptr) {
+            // Builder failed (OOM-level); reject as ERR_APPEXECFWK_FORM_COMMON_CODE
+            // (external ERR_FORM_EXTERNAL_FUNCTIONAL_ERROR).
+            task.Reject(env, CreateErrorByInternalErrorCode(env,
+                static_cast<int32_t>(ERR_APPEXECFWK_FORM_COMMON_CODE)));
+        } else {
+            task.ResolveWithNoError(env, result);
+        }
+    } else {
+        task.Reject(env, CreateErrorByInternalErrorCode(env, ret));
+    }
+}
+
+napi_value NapiFormUtil::ScheduleAsyncInline(const char *scheduleTag, napi_env env, napi_value lastParam,
+    NapiAsyncTask::CompleteCallback complete)
+{
+    napi_value result = nullptr;
+    NapiAsyncTask::ScheduleWithDefaultQos(scheduleTag,
+        env, CreateAsyncTaskWithLastParam(env, lastParam, nullptr, std::move(complete), &result));
+    return result;
+}
+
+napi_value NapiFormUtil::ArgcGuardFail(napi_env env, size_t argc, const char *spec)
+{
+    ThrowParamNumError(env, std::to_string(argc), spec);
+    return CreateJsUndefined(env);
+}
+
+/**
+ * @brief Convert string to int64_t
+ *
+ * @param[in] strInfo The string information, allowed to be empty, if it is empty, `int64Value` returns 0
+ * @param[out] int64Value Convert string to int64_t
+ *
+ * @return Return the convert result
+ */
+// delegates to FormParamValidator::ParseFormId; semantics byte-frozen.
+bool ConvertStringToInt64(const std::string &strInfo, int64_t &int64Value)
+{
+    return FormParamValidator::ParseFormId(strInfo, int64Value);
+}
+
+int NapiFormUtil::ConvertStringToInt(const std::string &strInfo, int radix)
+{
+    if (strInfo.empty()) {
+        return 0;
+    }
+    char *endPtr = nullptr;
+    errno = 0;
+    long result = strtol(strInfo.c_str(), &endPtr, radix);
+    if (endPtr == strInfo.c_str() || *endPtr != '\0' || errno == ERANGE) {
+        HILOG_ERROR("strtol conversion failed");
+        return 0;
+    }
+    return static_cast<int>(result);
+}
+
+long long NapiFormUtil::ConvertStringToLongLong(const std::string &strInfo, int radix)
+{
+    return static_cast<long long>(strtoll(strInfo.c_str(), nullptr, radix));
+}
+
+bool ConvertFormId(napi_env env, napi_value jsValue, int64_t &formId)
+{
+    std::string strFormId;
+    if (!ConvertFromJsValue(env, jsValue, strFormId)) {
+        HILOG_ERROR("convert strFormId failed");
+        return false;
+    }
+    if (!ConvertStringToInt64(strFormId, formId)) {
+        HILOG_ERROR("convert string formId to int64 failed");
+        return false;
+    }
+    return true;
+}
+
 void ParseRunningFormInfoIntoNapi(napi_env env, const RunningFormInfo &runningFormInfo, napi_value &result)
 {
     if (napi_create_object(env, &result) != napi_ok || result == nullptr) {
         HILOG_ERROR("[%{public}s]napi_create_object failed", __FUNCTION__);
         return;
     }
-
-    napi_set_named_property(env, result, "formId", CreateJsValue(env, std::to_string(runningFormInfo.formId)));
-    napi_set_named_property(env, result, "bundleName", CreateJsValue(env, runningFormInfo.bundleName));
-    napi_set_named_property(env, result, "hostBundleName", CreateJsValue(env, runningFormInfo.hostBundleName));
-    napi_set_named_property(env, result, "visibilityType", CreateJsValue(env,
-        static_cast<int32_t>(runningFormInfo.formVisiblity)));
-    napi_set_named_property(env, result, "moduleName", CreateJsValue(env, runningFormInfo.moduleName));
-    napi_set_named_property(env, result, "abilityName", CreateJsValue(env, runningFormInfo.abilityName));
-    napi_set_named_property(env, result, "formName", CreateJsValue(env, runningFormInfo.formName));
-    napi_set_named_property(env, result, "dimension", CreateJsValue(env, runningFormInfo.dimension));
-    napi_set_named_property(env, result, "formUsageState", CreateJsValue(env, runningFormInfo.formUsageState));
-    napi_set_named_property(env, result, "formDescription", CreateJsValue(env, runningFormInfo.description));
-    napi_set_named_property(env, result, "formLocation", CreateJsValue(env,
-        static_cast<int32_t>(runningFormInfo.formLocation)));
-    napi_set_named_property(env, result, "isColorModeRefreshEnabled",
-        CreateJsValue(env, runningFormInfo.isColorModeRefreshEnabled));
+    NapiFormUtilWriter writer(env, result);
+    FormValueMarshaller<RunningFormInfo>::Marshall(
+        writer, runningFormInfo, RUNNING_FORM_INFO_FIELDS,
+        RUNNING_FORM_INFO_FIELDS_COUNT);
 }
 
 inline FormType GetFormType(const FormInfo &formInfo)
@@ -622,59 +546,9 @@ napi_value CreateFormInfo(napi_env env, const FormInfo &formInfo)
         HILOG_ERROR("[%{public}s]napi_create_object failed", __FUNCTION__);
         return nullptr;
     }
-
-    napi_set_named_property(env, objContext, "bundleName", CreateJsValue(env, formInfo.bundleName));
-    napi_set_named_property(env, objContext, "moduleName", CreateJsValue(env, formInfo.moduleName));
-    napi_set_named_property(env, objContext, "abilityName", CreateJsValue(env, formInfo.abilityName));
-    napi_set_named_property(env, objContext, "name", CreateJsValue(env, formInfo.name));
-    napi_set_named_property(env, objContext, "displayName", CreateJsValue(env, formInfo.displayName));
-    napi_set_named_property(env, objContext, "displayNameId", CreateJsValue(env, formInfo.displayNameId));
-    napi_set_named_property(env, objContext, "description", CreateJsValue(env, formInfo.description));
-    napi_set_named_property(env, objContext, "descriptionId", CreateJsValue(env, formInfo.descriptionId));
-    napi_set_named_property(env, objContext, "type", CreateJsValue(env, GetFormType(formInfo)));
-    napi_set_named_property(env, objContext, "jsComponentName", CreateJsValue(env, formInfo.jsComponentName));
-    napi_set_named_property(env, objContext, "colorMode", CreateJsValue(env, formInfo.colorMode));
-    napi_set_named_property(env, objContext, "isDefault", CreateJsValue(env, formInfo.defaultFlag));
-    napi_set_named_property(env, objContext, "updateEnabled", CreateJsValue(env, formInfo.updateEnabled));
-    napi_set_named_property(env, objContext, "formVisibleNotify", CreateJsValue(env, formInfo.formVisibleNotify));
-    napi_set_named_property(env, objContext, "formConfigAbility", CreateJsValue(env, formInfo.formConfigAbility));
-    napi_set_named_property(env, objContext, "updateDuration", CreateJsValue(env, formInfo.updateDuration));
-    napi_set_named_property(env, objContext, "scheduledUpdateTime", CreateJsValue(env, formInfo.scheduledUpdateTime));
-    napi_set_named_property(env, objContext, "defaultDimension", CreateJsValue(env, formInfo.defaultDimension));
-    napi_set_named_property(env, objContext, "relatedBundleName", CreateJsValue(env, formInfo.relatedBundleName));
-    napi_set_named_property(env, objContext, "supportDimensions",
-        GetValidArray(env, CreateNativeArray(env, formInfo.supportDimensions), "supportDimensions"));
-    napi_set_named_property(env, objContext, "customizeData",
-        GetValidArray(env, CreateFormCustomizeDatas(env, formInfo.customizeDatas), "customizeData"));
-    napi_set_named_property(env, objContext, "isDynamic", CreateJsValue(env, formInfo.isDynamic));
-    napi_set_named_property(env, objContext, "transparencyEnabled", CreateJsValue(env, formInfo.transparencyEnabled));
-    napi_set_named_property(env, objContext, "isFontScaleFollowSystem",
-        CreateJsValue(env, formInfo.fontScaleFollowSystem));
-    napi_set_named_property(env, objContext, "supportedShapes",
-        GetValidArray(env, CreateNativeArray(env, formInfo.supportShapes), "supportedShapes"));
-    napi_set_named_property(env, objContext, "previewImages",
-        GetValidArray(env, CreateNativeArray(env, formInfo.formPreviewImages), "previewImages"));
-    napi_set_named_property(env, objContext, "renderingMode", CreateJsValue(env, formInfo.renderingMode));
-    napi_set_named_property(env, objContext, "enableBlurBackground", CreateJsValue(env, formInfo.enableBlurBackground));
-    napi_set_named_property(env, objContext, "funInteractionParams",
-        GetValidArray(env, CreateFunInteractionParamsDatas(env, formInfo.funInteractionParams),
-        "funInteractionParams"));
-    napi_set_named_property(env, objContext, "sceneAnimationParams",
-        GetValidArray(env, CreateSceneAnimationParamsDatas(env, formInfo.sceneAnimationParams),
-        "sceneAnimationParams"));
-    napi_set_named_property(env, objContext, "resizable", CreateJsValue(env, formInfo.resizable));
-    napi_set_named_property(env, objContext, "groupId", CreateJsValue(env, formInfo.groupId));
-    napi_set_named_property(env, objContext, "isStandbySupported", CreateJsValue(env, formInfo.standby.isSupported));
-    napi_set_named_property(env, objContext, "isStandbyAdapted", CreateJsValue(env, formInfo.standby.isAdapted));
-    napi_set_named_property(env, objContext, "isPrivacySensitive",
-        CreateJsValue(env, formInfo.standby.isPrivacySensitive));
-    napi_set_named_property(env, objContext, "isTemplateForm", CreateJsValue(env, formInfo.isTemplateForm));
-    napi_set_named_property(env, objContext, "isColorModeRefreshEnabled",
-        CreateJsValue(env, formInfo.isColorModeRefreshEnabled));
-    if (formInfo.enableTint != BoolEnum::BOOL_UNSPECIFIED) {
-        napi_set_named_property(env, objContext, "enableTint",
-            CreateJsValue(env, formInfo.enableTint == BoolEnum::BOOL_TRUE));
-    }
+    NapiFormUtilWriter writer(env, objContext);
+    FormValueMarshaller<FormInfo>::Marshall(writer, formInfo, FORM_INFO_FIELDS<NapiFormInfoHooks>,
+        FORM_INFO_FIELDS_COUNT<NapiFormInfoHooks>);
 
     return objContext;
 }
@@ -803,13 +677,10 @@ napi_value CreateFunInteractionParamsDatas(napi_env env, const FormFunInteractio
         HILOG_ERROR("[%{public}s]napi_create_object failed", __FUNCTION__);
         return nullptr;
     }
-    napi_set_named_property(env, objContext, "abilityName", CreateJsValue(env, funInteractionParamsDatas.abilityName));
-    napi_set_named_property(env, objContext, "targetBundleName",
-        CreateJsValue(env, funInteractionParamsDatas.targetBundleName));
-    napi_set_named_property(env, objContext, "subBundleName",
-        CreateJsValue(env, funInteractionParamsDatas.subBundleName));
-    napi_set_named_property(env, objContext, "keepStateDuration",
-        CreateJsValue(env, funInteractionParamsDatas.keepStateDuration));
+    NapiFormUtilWriter writer(env, objContext);
+    FormValueMarshaller<FormFunInteractionParams>::Marshall(
+        writer, funInteractionParamsDatas,
+        FORM_FUN_INTERACTION_FIELDS, FORM_FUN_INTERACTION_FIELDS_COUNT);
     return objContext;
 }
 
@@ -820,11 +691,10 @@ napi_value CreateSceneAnimationParamsDatas(napi_env env, const FormSceneAnimatio
         HILOG_ERROR("[%{public}s]napi_create_object failed", __FUNCTION__);
         return nullptr;
     }
-    napi_set_named_property(env, objContext, "abilityName", CreateJsValue(env, sceneAnimationParamsDatas.abilityName));
-    napi_set_named_property(env, objContext, "disabledDesktopBehaviors",
-        CreateJsValue(env, sceneAnimationParamsDatas.disabledDesktopBehaviors));
-    napi_set_named_property(env, objContext, "triggerTypes",
-        CreateNativeArray(env, sceneAnimationParamsDatas.triggerTypes));
+    NapiFormUtilWriter writer(env, objContext);
+    FormValueMarshaller<FormSceneAnimationParams>::Marshall(
+        writer, sceneAnimationParamsDatas,
+        FORM_SCENE_ANIMATION_FIELDS<NapiFormInfoHooks>, FORM_SCENE_ANIMATION_FIELDS_COUNT<NapiFormInfoHooks>);
     return objContext;
 }
 
@@ -914,6 +784,85 @@ std::string GetStringFromNapi(napi_env env, napi_value value)
     return result;
 }
 
+NapiFormUtilWriter::NapiFormUtilWriter(napi_env env, napi_value target)
+    : env_(env), target_(target) {}
+
+WriterSide NapiFormUtilWriter::Side() const
+{
+    return WriterSide::NAPI;
+}
+
+void NapiFormUtilWriter::SetString(const char *key, const std::string &value)
+{
+    if (napi_set_named_property(env_, target_, key, CreateJsValue(env_, value)) != napi_ok) {
+        HILOG_ERROR("napi_set_named_property failed for key %{public}s", key);
+    }
+}
+
+void NapiFormUtilWriter::SetInt32(const char *key, int32_t value)
+{
+    if (napi_set_named_property(env_, target_, key, CreateJsValue(env_, value)) != napi_ok) {
+        HILOG_ERROR("napi_set_named_property failed for key %{public}s", key);
+    }
+}
+
+void NapiFormUtilWriter::SetDouble(const char *key, double value)
+{
+    if (napi_set_named_property(env_, target_, key, CreateJsValue(env_, value)) != napi_ok) {
+        HILOG_ERROR("napi_set_named_property failed for key %{public}s", key);
+    }
+}
+
+void NapiFormUtilWriter::SetBool(const char *key, bool value)
+{
+    if (napi_set_named_property(env_, target_, key, CreateJsValue(env_, value)) != napi_ok) {
+        HILOG_ERROR("napi_set_named_property failed for key %{public}s", key);
+    }
+}
+
+void NapiFormUtilWriter::SetBoolBoxed(const char *key, bool value)
+{
+    // NAPI does not box booleans; emit plain bool.
+    SetBool(key, value);
+}
+
+void NapiFormUtilWriter::SetArrayInt32(const char *key, const std::vector<int32_t> &value)
+{
+    napi_value array = nullptr;
+    napi_status status = napi_create_array_with_length(env_, value.size(), &array);
+    if (status != napi_ok || array == nullptr) {
+        HILOG_ERROR("napi_create_array_with_length failed for %{public}s", key);
+        // Legacy parity (GetValidArray): keep the property set with an empty array.
+        if (napi_create_array(env_, &array) != napi_ok || array == nullptr) {
+            HILOG_ERROR("napi_create_array failed");
+            return;
+        }
+        status = napi_set_named_property(env_, target_, key, array);
+        if (status != napi_ok) {
+            HILOG_ERROR("napi_set_named_property failed for %{public}s, status:%{public}d", key, status);
+        }
+        return;
+    }
+    for (size_t i = 0; i < value.size(); ++i) {
+        napi_value element = CreateJsValue(env_, value[i]);
+        status = napi_set_element(env_, array, static_cast<uint32_t>(i), element);
+        if (status != napi_ok) {
+            HILOG_ERROR("napi_set_element failed, index:%{public}u", static_cast<uint32_t>(i));
+        }
+    }
+    status = napi_set_named_property(env_, target_, key, array);
+    if (status != napi_ok) {
+        HILOG_ERROR("napi_set_named_property failed for %{public}s, status:%{public}d", key, status);
+    }
+}
+
+void NapiFormUtilWriter::SetEnumRef(const char *key, int32_t rawEnum, const char *enumName)
+{
+    (void)enumName;
+    // NAPI treats enum as plain int32 (kind=INT32, setter=CreateJsValue).
+    SetInt32(key, rawEnum);
+}
+
 napi_value CreateFormInstances(napi_env env, const std::vector<FormInstance> &formInstances)
 {
     napi_value arrayValue = nullptr;
@@ -948,17 +897,9 @@ napi_value CreateFormInstance(napi_env env, const FormInstance &formInstance)
         return nullptr;
     }
 
-    std::string formStr = std::to_string(formInstance.formId);
-    napi_set_named_property(env, objContext, "formId", CreateJsValue(env, formStr));
-    napi_set_named_property(env, objContext, "hostBundleName", CreateJsValue(env, formInstance.formHostName));
-    napi_set_named_property(env, objContext, "visibilityType", CreateJsValue(env, formInstance.formVisiblity));
-    napi_set_named_property(env, objContext, "dimension", CreateJsValue(env, formInstance.specification));
-    napi_set_named_property(env, objContext, "bundleName", CreateJsValue(env, formInstance.bundleName));
-    napi_set_named_property(env, objContext, "moduleName", CreateJsValue(env, formInstance.moduleName));
-    napi_set_named_property(env, objContext, "abilityName", CreateJsValue(env, formInstance.abilityName));
-    napi_set_named_property(env, objContext, "formName", CreateJsValue(env, formInstance.formName));
-    napi_set_named_property(env, objContext, "formUsageState", CreateJsValue(env, formInstance.formUsageState));
-    napi_set_named_property(env, objContext, "formDescription", CreateJsValue(env, formInstance.description));
+    NapiFormUtilWriter writer(env, objContext);
+    FormValueMarshaller<FormInstance>::Marshall(
+        writer, formInstance, FORM_INSTANCE_FIELDS, FORM_INSTANCE_FIELDS_COUNT);
     return objContext;
 }
 
@@ -1109,35 +1050,6 @@ bool ConvertFormInfoFilter(napi_env env, napi_value value, AppExecFwk::FormInfoF
     return true;
 }
 
-int NapiFormUtil::ConvertStringToInt(const std::string &strInfo, int radix)
-{
-    if (strInfo.empty()) {
-        return 0;
-    }
-    char *endPtr = nullptr;
-    errno = 0;
-    long result = strtol(strInfo.c_str(), &endPtr, radix);
-    if (endPtr == strInfo.c_str() || *endPtr != '\0' || errno == ERANGE) {
-        HILOG_ERROR("strtol conversion failed");
-        return 0;
-    }
-    return static_cast<int>(result);
-}
-
-long long NapiFormUtil::ConvertStringToLongLong(const std::string &strInfo, int radix)
-{
-    return static_cast<long long>(strtoll(strInfo.c_str(), nullptr, radix));
-}
-
-void NapiFormUtil::RejectCurrentTask(napi_env env, NapiAsyncTask &task, int32_t errCode)
-{
-    if (errCode == ERR_OK) {
-        return;
-    }
-    auto code = QueryRetCode(errCode);
-    task.Reject(env, CreateJsError(env, code, QueryRetMsg(code)));
-}
-
 bool GetPropertyValueByPropertyName(napi_env env, napi_value value, const char *propertyName, double &result)
 {
     napi_value propertyValue;
@@ -1229,6 +1141,36 @@ int NapiFormUtil::CatchErrorCode(napi_env env)
     return ERR_APPEXECFWK_FORM_COMMON_CODE;
 }
 
+// Single stringify impl shared by formBindingData/jsFormBindingData/formAgent.
+napi_value NapiFormUtil::StringifyJsObject(napi_env env, napi_value obj)
+{
+    napi_value globalValue = nullptr;
+    napi_status status = napi_get_global(env, &globalValue);
+    if (status != napi_ok || globalValue == nullptr) {
+        HILOG_ERROR("[%{public}s]Failed to get global object", __FUNCTION__);
+        return nullptr;
+    }
+    napi_value jsonValue = nullptr;
+    status = napi_get_named_property(env, globalValue, "JSON", &jsonValue);
+    if (status != napi_ok || jsonValue == nullptr) {
+        HILOG_ERROR("[%{public}s]Failed to get JSON property", __FUNCTION__);
+        return nullptr;
+    }
+    napi_value stringifyValue = nullptr;
+    status = napi_get_named_property(env, jsonValue, "stringify", &stringifyValue);
+    if (status != napi_ok || stringifyValue == nullptr) {
+        HILOG_ERROR("[%{public}s]Failed to get stringify property", __FUNCTION__);
+        return nullptr;
+    }
+    napi_value transValue = nullptr;
+    status = napi_call_function(env, jsonValue, stringifyValue, 1, &obj, &transValue);
+    if (status != napi_ok || transValue == nullptr) {
+        HILOG_ERROR("[%{public}s]Failed to call JSON.stringify", __FUNCTION__);
+        return nullptr;
+    }
+    return transValue;
+}
+
 napi_value GetValidArray(napi_env env, napi_value value, const char *name)
 {
     if (value != nullptr) {
@@ -1243,3 +1185,56 @@ napi_value GetValidArray(napi_env env, napi_value value, const char *name)
 }
 }  // namespace AbilityRuntime
 }  // namespace OHOS
+
+// FormInfo side-specific hook provider for form_info_fields.h.
+namespace OHOS {
+namespace AppExecFwk {
+
+void NapiFormInfoHooks::HookFormInfoType(Writer &w, const FormInfo &fi, const char *key)
+{
+    // NAPI: GetFormType() returns ETS when uiSyntax == ETS, else fi.type.
+    w.SetInt32(key, static_cast<int32_t>(AbilityRuntime::GetFormType(fi)));
+}
+
+void NapiFormInfoHooks::HookFormInfoCustomizeData(Writer &w, const FormInfo &fi, const char *key)
+{
+    auto &nw = static_cast<AbilityRuntime::NapiFormUtilWriter &>(w);
+    napi_value val = AbilityRuntime::GetValidArray(nw.Env(),
+        AbilityRuntime::CreateFormCustomizeDatas(nw.Env(), fi.customizeDatas), key);
+    napi_set_named_property(nw.Env(), nw.Target(), key, val);
+}
+
+void NapiFormInfoHooks::HookFormInfoFunInteractionParams(Writer &w, const FormInfo &fi, const char *key)
+{
+    auto &nw = static_cast<AbilityRuntime::NapiFormUtilWriter &>(w);
+    napi_value val = AbilityRuntime::GetValidArray(nw.Env(),
+        AbilityRuntime::CreateFunInteractionParamsDatas(nw.Env(), fi.funInteractionParams), key);
+    napi_set_named_property(nw.Env(), nw.Target(), key, val);
+}
+
+void NapiFormInfoHooks::HookFormInfoSceneAnimationParams(Writer &w, const FormInfo &fi, const char *key)
+{
+    auto &nw = static_cast<AbilityRuntime::NapiFormUtilWriter &>(w);
+    napi_value val = AbilityRuntime::GetValidArray(nw.Env(),
+        AbilityRuntime::CreateSceneAnimationParamsDatas(nw.Env(), fi.sceneAnimationParams), key);
+    napi_set_named_property(nw.Env(), nw.Target(), key, val);
+}
+
+void NapiFormInfoHooks::HookFormInfoPreviewImages(Writer &w, const FormInfo &fi, const char *key)
+{
+    auto &nw = static_cast<AbilityRuntime::NapiFormUtilWriter &>(w);
+    napi_value val = AbilityRuntime::GetValidArray(nw.Env(),
+        AbilityRuntime::CreateNativeArray(nw.Env(), fi.formPreviewImages), key);
+    napi_set_named_property(nw.Env(), nw.Target(), key, val);
+}
+
+void NapiFormInfoHooks::HookSceneAnimationTriggerTypes(Writer &w, const FormSceneAnimationParams &p, const char *key)
+{
+    auto &nw = static_cast<AbilityRuntime::NapiFormUtilWriter &>(w);
+    napi_value val = AbilityRuntime::GetValidArray(nw.Env(),
+        AbilityRuntime::CreateNativeArray(nw.Env(), p.triggerTypes), key);
+    napi_set_named_property(nw.Env(), nw.Target(), key, val);
+}
+
+} // namespace AppExecFwk
+} // namespace OHOS

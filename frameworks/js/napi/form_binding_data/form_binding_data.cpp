@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2023 Huawei Device Co., Ltd.
+ * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -17,10 +17,10 @@
 #include "fms_log_wrapper.h"
 #include "form_provider_data.h"
 #include "js_runtime_utils.h"
+#include "napi_form_util.h"
 
 namespace OHOS {
 namespace AbilityRuntime {
-#define ARGS_MAX_COUNT 10
 namespace {
 class FormBindingData {
 public:
@@ -56,17 +56,11 @@ napi_value FormBindingData::OnCreateFormBindingData(napi_env env, size_t argc, n
             nativeValue = argv[0];
         } else if (type == napi_object) {
             HILOG_DEBUG("param type is object");
-            napi_value globalValue = nullptr;
-            napi_get_global(env, &globalValue);
-            napi_value jsonValue;
-            napi_get_named_property(env, globalValue, "JSON", &jsonValue);
-
-            napi_value stringifyValue = nullptr;
-            napi_get_named_property(env, jsonValue, "stringify", &stringifyValue);
-            napi_value funcArgv[1] = { argv[0] };
-            napi_value transValue = nullptr;
-            napi_call_function(env, jsonValue, stringifyValue, 1, funcArgv, &transValue);
-            nativeValue = transValue;
+            nativeValue = NapiFormUtil::StringifyJsObject(env, argv[0]);
+            if (nativeValue == nullptr) {
+                HILOG_ERROR("[%{public}s]StringifyJsObject failed", __FUNCTION__);
+                return CreateJsUndefined(env);
+            }
         } else {
             HILOG_ERROR("param type not string or object");
             return CreateJsUndefined(env);

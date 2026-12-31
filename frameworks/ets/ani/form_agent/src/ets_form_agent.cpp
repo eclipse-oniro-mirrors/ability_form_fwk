@@ -13,22 +13,17 @@
  * limitations under the License.
  */
 
-#include <cinttypes>
 #include <vector>
 
-#include "ability.h"
 #include "ani_common_want.h"
 #include "ani_form_common_util.h"
 #include "ani_form_error_util.h"
+#include "ani_entry_hook.h"
 #include "fms_log_wrapper.h"
 #include "form_mgr_errors.h"
 #include "form_mgr.h"
 #include "form_provider_data.h"
-#include "form_provider_info.h"
 #include "form_histogram_utils.h"
-#include "ipc_skeleton.h"
-#include "nlohmann/json.hpp"
-#include "runtime.h"
 #include "want.h"
 
 namespace OHOS {
@@ -44,7 +39,6 @@ constexpr const char *AGENT_CLASSNAME_ASYNC_CALLBACK_WRAPPER = "@ohos.app.form.f
 constexpr bool HISTOGRAM_BOOLEAN_SAMPLE = true;
 struct RequestPublishFormCallbackInfo {
     Want want {};
-    bool withFormBindingData = false;
     std::unique_ptr<OHOS::AppExecFwk::FormProviderData> formProviderData = nullptr;
     std::vector<AppExecFwk::FormDataProxy> formDataProxies;
 };
@@ -119,12 +113,16 @@ void UpdateFormCrossBundle(ani_env *env, ani_string aniFormId, ani_string dataOb
     }
 
     int64_t formId = FormAniUtil::FormIdAniStrtoInt64(env, aniFormId);
-    auto formProviderData = AppExecFwk::FormProviderData(FormAniUtil::AniStringToStdString(env, dataObjStr));
-    int32_t ret = FormMgr::GetInstance().UpdateFormCrossBundle(formId, formProviderData);
-    if (ret != ERR_OK) {
-        HILOG_ERROR("UpdateFormCrossBundle failed,error code:%{public}d", static_cast<int32_t>(ret));
-    }
-    FormAniUtil::InvokeAsyncWithBusinessError(env, callback, ret, nullptr);
+    auto formProviderData = std::make_shared<AppExecFwk::FormProviderData>(
+        FormAniUtil::AniStringToStdString(env, dataObjStr));
+    AniEntryFlow::SyncCallback(env, callback,
+        [formId, formProviderData]() {
+            auto r = FormMgr::GetInstance().UpdateFormCrossBundle(formId, *formProviderData);
+            if (r != ERR_OK) {
+                HILOG_ERROR("UpdateFormCrossBundle failed, error code: %{public}d", static_cast<int32_t>(r));
+            }
+            return r;
+        });
 }
 
 } // anonymous namespace

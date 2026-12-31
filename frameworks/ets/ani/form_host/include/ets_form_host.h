@@ -16,80 +16,47 @@
 #ifndef OHOS_FORM_FWK_ETS_FORM_HOST_H
 #define OHOS_FORM_FWK_ETS_FORM_HOST_H
 
+#include <map>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
 #include "ani.h"
+#include "ani_env_adapter.h"
 #include "ani_form_common_util.h"
 #include "ani_form_error_util.h"
 #include "ani_form_util.h"
-#include "event_handler.h"
 #include "form_custom_config.h"
 #include "form_host_delegate_stub.h"
+#include "form_info.h"
 #include "form_instance.h"
 #include "form_mgr.h"
+#include "form_mgr_errors.h"
 #include "fms_log_wrapper.h"
+#include "form_async_callback.h"
 #include "template_form_detail_info.h"
+#include "want.h"
 
 namespace OHOS {
 namespace AbilityRuntime {
 
 constexpr ani_size REFERENCES_MAX_NUMBER = 16;
 
-class FormRouterProxyCallbackClient : public std::enable_shared_from_this<FormRouterProxyCallbackClient> {
+class FormRouterProxyCallbackClient : public AppExecFwk::FormCallbackClient<AniEnvAdapter> {
 public:
-    FormRouterProxyCallbackClient(ani_vm* vm, ani_ref callback): m_vm(vm), m_callback(callback)
-    {
-        m_handler = std::make_shared<AppExecFwk::EventHandler>(AppExecFwk::EventRunner::GetMainEventRunner());
-    }
+    FormRouterProxyCallbackClient(AniEnvAdapter adapter, ani_ref callback)
+        : AppExecFwk::FormCallbackClient<AniEnvAdapter>(std::move(adapter)),
+          m_callback(callback) {}
 
-    ~FormRouterProxyCallbackClient()
-    {
-        ani_env *env = FormAniUtil::GetEnvFromVm(m_vm);
-        if (env == nullptr) {
-            HILOG_ERROR("[%{public}s]Env is null", __FUNCTION__);
-            return;
-        }
-        env->GlobalReference_Delete(m_callback);
-    }
+    ~FormRouterProxyCallbackClient();
 
-    void ProcessFormRouterProxy(const Want &want)
-    {
-        HILOG_INFO("Call");
-        if (m_handler == nullptr) {
-            HILOG_ERROR("null Handler");
-            return;
-        }
-
-        m_handler->PostSyncTask([thisWeakPtr = weak_from_this(), want]() {
-            auto sharedThis = thisWeakPtr.lock();
-            if (sharedThis == nullptr) {
-                HILOG_ERROR("null SharedThis");
-                return;
-            }
-
-            ani_env *env = FormAniUtil::GetEnvFromVm(sharedThis->m_vm);
-            if (env == nullptr) {
-                HILOG_ERROR("[%{public}s]Env is null", __FUNCTION__);
-                return;
-            }
-
-            if (env->CreateLocalScope(REFERENCES_MAX_NUMBER) != ANI_OK) {
-                HILOG_ERROR("CreateLocalScope failed");
-                return;
-            }
-            ani_object aniWant = AppExecFwk::WrapWant(env, want);
-            auto res = FormAniUtil::InvokeCallback(env, static_cast<ani_object>(sharedThis->m_callback), aniWant);
-            if (!res) {
-                HILOG_ERROR("Cannot call callback");
-                env->DestroyLocalScope();
-                return;
-            }
-            env->DestroyLocalScope();
-        });
-    }
+    void ProcessFormRouterProxy(const Want &want);
 
 private:
-    std::shared_ptr<AppExecFwk::EventHandler> m_handler = nullptr;
-    ani_vm* m_vm;
     ani_ref m_callback = nullptr;
+    void InvokeWith(const Want &want);
 };
 
 class EtsFormRouterProxyMgr : public AppExecFwk::FormHostDelegateStub {

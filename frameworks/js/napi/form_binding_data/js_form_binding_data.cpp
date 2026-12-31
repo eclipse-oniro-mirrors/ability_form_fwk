@@ -22,7 +22,6 @@
 
 namespace OHOS {
 namespace AbilityRuntime {
-#define ARGS_MAX_COUNT 10
 namespace {
 class JsFormBindingData {
 public:
@@ -58,33 +57,10 @@ napi_value JsFormBindingData::OnCreateFormBindingData(napi_env env, size_t argc,
         if (type == napi_string) {
             nativeValue = argv[0];
         } else if (type == napi_object) {
-            napi_value globalValue = nullptr;
-            napi_status status = napi_get_global(env, &globalValue);
-            if (status != napi_ok || globalValue == nullptr) {
-                HILOG_ERROR("[%{public}s]Failed to get global object", __FUNCTION__);
+            nativeValue = NapiFormUtil::StringifyJsObject(env, argv[0]);
+            if (nativeValue == nullptr) {
                 return CreateJsUndefined(env);
             }
-            napi_value jsonValue = nullptr;
-            status = napi_get_named_property(env, globalValue, "JSON", &jsonValue);
-            if (status != napi_ok || jsonValue == nullptr) {
-                HILOG_ERROR("[%{public}s]Failed to get JSON property", __FUNCTION__);
-                return CreateJsUndefined(env);
-            }
-
-            napi_value stringifyValue = nullptr;
-            status = napi_get_named_property(env, jsonValue, "stringify", &stringifyValue);
-            if (status != napi_ok || stringifyValue == nullptr) {
-                HILOG_ERROR("[%{public}s]Failed to get stringify property", __FUNCTION__);
-                return CreateJsUndefined(env);
-            }
-            napi_value funcArgv[1] = { argv[0] };
-            napi_value transValue = nullptr;
-            status = napi_call_function(env, jsonValue, stringifyValue, 1, funcArgv, &transValue);
-            if (status != napi_ok || transValue == nullptr) {
-                HILOG_ERROR("[%{public}s]Failed to call JSON.stringify", __FUNCTION__);
-                return CreateJsUndefined(env);
-            }
-            nativeValue = transValue;
         }
         ConvertFromJsValue(env, nativeValue, formDataStr);
     }
