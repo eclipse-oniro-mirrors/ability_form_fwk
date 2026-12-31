@@ -782,8 +782,12 @@ void FormInfoMgr::RemoveUninstalledBundles(std::shared_ptr<ReloadContext> ctx)
         if (it == bundleFormInfoMap_.end()) {
             continue;
         }
-        HILOG_WARN("bundle %{public}s not in versionMap and not installed,Remove", bundleName.c_str());
         auto appIndex = it->second->GetCurrentAppIndex();
+        if (ctx->isSecondaryMode && appIndex == 0) {
+            HILOG_WARN("remove %{public}s appIndex == 0 in secondary mode, skip.", bundleName.c_str());
+            continue;
+        }
+        HILOG_WARN("bundle %{public}s not in versionMap and not installed,Remove", bundleName.c_str());
         it->second->Remove(ctx->userId, appIndex);
         if (it->second->Empty()) {
             bundleFormInfoMap_.erase(it);
@@ -878,11 +882,8 @@ void FormInfoMgr::ClearReloadUserId(int32_t userId)
 {
     HILOG_INFO("clear reload userId:%{public}d", userId);
     std::unique_lock<std::shared_mutex> lock(reloadUserIdsMutex_);
-    if (isSecondaryMode_) {
-        secondReloadUserIds_.erase(userId);
-    } else {
-        reloadUserIds_.erase(userId);
-    }
+    secondReloadUserIds_.erase(userId);
+    reloadUserIds_.erase(userId);
 }
 
 ErrCode FormInfoMgr::RemoveUserId(int32_t userId)
