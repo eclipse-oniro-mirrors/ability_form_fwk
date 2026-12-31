@@ -137,7 +137,7 @@ ErrCode BundleFormInfo::UpdateStaticFormInfosBatch(FormInfoByAppIndex &formInfos
         HILOG_ERROR("[%{public}s]bad form infos", __FUNCTION__);
         return ERR_APPEXECFWK_PARSE_BAD_PROFILE;
     }
-    formInfoStoragesJson = jsonObject.dump(Constants::DUMP_INDENT);
+    formInfoStoragesJson = jsonObject.dump();
     return ERR_OK;
 }
 
@@ -349,7 +349,7 @@ ErrCode BundleFormInfo::UpdateFormInfoStorageLocked()
             HILOG_ERROR("[%{public}s]bad form infos", __FUNCTION__);
             return ERR_APPEXECFWK_PARSE_BAD_PROFILE;
         }
-        std::string formInfoStoragesStr = jsonObject.dump(Constants::DUMP_INDENT);
+        std::string formInfoStoragesStr = jsonObject.dump();
         errCode = FormInfoRdbStorageMgr::GetInstance().UpdateBundleFormInfos(bundleName_, formInfoStoragesStr);
     }
     return errCode;
