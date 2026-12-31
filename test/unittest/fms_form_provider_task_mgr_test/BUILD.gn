@@ -59,6 +59,7 @@ ohos_unittest("FmsFormProviderTaskMgrTest") {
     "googletest:gmock_main",
     "hilog:libhilog",
     "ipc:ipc_core",
+    "libxml2:libxml2",
     "samgr:samgr_proxy",
   ]
 }
