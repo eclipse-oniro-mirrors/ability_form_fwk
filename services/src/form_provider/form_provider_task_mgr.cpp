@@ -453,6 +453,7 @@ void FormProviderTaskMgr::AcquireFormData(const int64_t formId, const Want &want
         // Provider rejected the request, no response will arrive; reclaim the in-flight acquire record.
         FormDataMgr::GetInstance().RemoveFormAcquireDataRecord(requestCode);
         HILOG_ERROR("fail acquire formStateToFormProvider");
+        return;
     }
     RemoveConnection(connectId);
     HILOG_INFO("[%{public}s]end", __FUNCTION__);
